@@ -12,6 +12,7 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
 import {EnumerableSet} from "@openzeppelin/contracts/utils/structs/EnumerableSet.sol";
+import {IConcreteSpoke} from "./interfaces/IConcreteSpoke.sol";
 import {IGateway} from "./interfaces/IGateway.sol";
 import {IPeggedToken} from "./interfaces/IPeggedToken.sol";
 import {ISpoke} from "./interfaces/ISpoke.sol";
@@ -42,7 +43,7 @@ import {ITreasury} from "./interfaces/ITreasury.sol";
  * Outside the AccessManager, an upgrade of this spoke (ProxyAdmin), the VUSD blacklist and the Treasury's sanctions
  * list can still stop a given exit.
  */
-contract ConcreteSpoke is ISpoke, AccessManagedUpgradeable, ReentrancyGuardTransient {
+contract ConcreteSpoke is IConcreteSpoke, AccessManagedUpgradeable, ReentrancyGuardTransient {
     using SafeERC20 for IERC20;
     using Math for uint256;
     using EnumerableSet for EnumerableSet.AddressSet;

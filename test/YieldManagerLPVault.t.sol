@@ -24,7 +24,7 @@ contract YieldManagerLPVaultTest is ConcreteLPVaultBase {
         yieldManager.setLpVault(IConcreteLPVault(address(vault)), BUFFER_BPS);
         vm.stopPrank();
         vm.prank(vetroSafe);
-        vault.setVetroTreasury(address(yieldManager));
+        vault.setSurplusReceiver(address(yieldManager));
 
         _coreDeposit(alice, CORE_TVL / 1e12);
         vm.startPrank(alice);
@@ -68,7 +68,7 @@ contract YieldManagerLPVaultTest is ConcreteLPVaultBase {
     }
 
     function _target() internal view returns (uint256) {
-        return vault.neededSVusd() * BUFFER_BPS / 10_000;
+        return vault.requiredSVusd() * BUFFER_BPS / 10_000;
     }
 
     /*/////////////////////////////////////////////////////////////
@@ -83,8 +83,8 @@ contract YieldManagerLPVaultTest is ConcreteLPVaultBase {
                 assertApproxEqRel(_toppedUp, 7_692e18, 0.05e18, "the ct extra staked to the vault");
                 assertApproxEqRel(_aliceGot, CORE_TVL * 500 / 10_000 / 52, 0.02e18, "core stakers earn 5%");
             }
-            assertEq(vault.shortfallSVusd(), 0, "never short");
-            assertApproxEqRel(vault.extraSVusd(), _target(), 0.001e18, "a week's buffer kept ahead");
+            assertEq(vault.deficitSVusd(), 0, "never short");
+            assertApproxEqRel(vault.surplusSVusd(), _target(), 0.001e18, "a week's buffer kept ahead");
             assertEq(vault.maxRedeem(lp1), LP_TVL / 2, "exits open at 1 ct per share");
         }
 
@@ -116,7 +116,7 @@ contract YieldManagerLPVaultTest is ConcreteLPVaultBase {
             (uint256 _aliceGot, uint256 _toppedUp, uint256 _clawedBack) = _week(900, 500, 500);
             assertLt(_toppedUp + _clawedBack, 100e18, "the 5% drip pays the vault ctDefiUSDT's 5%: nothing to move");
             assertApproxEqRel(_aliceGot, CORE_TVL * 500 / 10_000 / 52, 0.02e18, "sVUSD at the lowest rate");
-            assertEq(vault.shortfallSVusd(), 0);
+            assertEq(vault.deficitSVusd(), 0);
         }
         // (9% - 5%) x 1M / 52 = 769 a week, kept for Vetro
         assertApproxEqRel(yieldManager.buffer() - _bufferBefore, 6 * 769e18, 0.1e18, "core extra builds up");
@@ -130,7 +130,7 @@ contract YieldManagerLPVaultTest is ConcreteLPVaultBase {
         for (uint256 w; w < 4; ++w) {
             (,, uint256 _clawedBack) = _week(900, 500, 900);
             _clawedTotal += _clawedBack;
-            assertApproxEqRel(vault.extraSVusd(), _target(), 0.001e18, "back to the buffer target");
+            assertApproxEqRel(vault.surplusSVusd(), _target(), 0.001e18, "back to the buffer target");
         }
         // ~(9% - 5%) x 10M / 52 = 7,692 a week; the first week drips at 9% over a week that started at 5%
         assertGt(_clawedTotal, 3 * 7_000e18);
@@ -153,7 +153,7 @@ contract YieldManagerLPVaultTest is ConcreteLPVaultBase {
         assertEq(_toppedUp, 0);
         assertApproxEqRel(_clawedBack, 50_000e18, 0.001e18);
         assertEq(yieldManager.buffer(), _bufferBefore + _clawedBack);
-        assertApproxEqRel(vault.extraSVusd(), _target(), 0.001e18);
+        assertApproxEqRel(vault.surplusSVusd(), _target(), 0.001e18);
     }
 
     /// @dev A top-up is limited by the buffer; an empty buffer moves nothing
@@ -162,7 +162,7 @@ contract YieldManagerLPVaultTest is ConcreteLPVaultBase {
         yieldManager.sweep(address(vusd), admin);
         ct.setRate(1.01e18);
         _harvestSpoke();
-        assertGt(vault.shortfallSVusd(), 0);
+        assertGt(vault.deficitSVusd(), 0);
         assertEq(yieldManager.buffer(), 0);
         vm.prank(keeper);
         (uint256 _toppedUp,) = yieldManager.squareLpVault();
@@ -172,19 +172,19 @@ contract YieldManagerLPVaultTest is ConcreteLPVaultBase {
         vm.prank(keeper);
         (_toppedUp,) = yieldManager.squareLpVault();
         assertEq(_toppedUp, 50_000e18, "all the buffer had");
-        assertGt(vault.shortfallSVusd(), 0, "still short");
+        assertGt(vault.deficitSVusd(), 0, "still short");
 
         _coreDeposit(address(yieldManager), 100_000e6);
         vm.prank(keeper);
         (_toppedUp,) = yieldManager.squareLpVault();
         assertGt(_toppedUp, 0);
-        assertEq(vault.shortfallSVusd(), 0);
+        assertEq(vault.deficitSVusd(), 0);
     }
 
     function test_square_clawBackNeedsThisAsVetroTreasury() public {
         _stakeToVault(50_000e18);
         vm.prank(vetroSafe);
-        vault.setVetroTreasury(vetroSafe);
+        vault.setSurplusReceiver(vetroSafe);
         vm.prank(keeper);
         vm.expectRevert(abi.encodeWithSelector(YieldManager.LpVaultTreasuryMismatch.selector, vetroSafe));
         yieldManager.squareLpVault();

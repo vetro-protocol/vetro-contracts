@@ -25,7 +25,7 @@ import {IYieldDistributor} from "./interfaces/IYieldDistributor.sol";
 /// ctDefiUSDT whenever Concrete earns more. `squareLpVault` covers that from the buffer: it brings the vault's sVUSD
 /// above what its shares need back to `lpVaultBufferBps` of that need, about a week's gap kept ahead. Short of it,
 /// the buffer stakes the difference to the vault; above it, the surplus is unstaked back into the buffer (the vault's
-/// `vetroTreasury` must be this contract, with its `harvestExtraAssets` role). Weekly: harvest, square, distribute
+/// `surplusReceiver` must be this contract, with its `releaseSurplus` role). Weekly: harvest, square, distribute
 /// (`harvestSquareAndDistribute`), so the vault is topped up before the drip is sized.
 contract YieldManager is ReentrancyGuardTransient {
     using SafeERC20 for IERC20;
@@ -97,7 +97,7 @@ contract YieldManager is ReentrancyGuardTransient {
     error LpVaultBufferTooHigh(uint256 bufferBps, uint256 maxBufferBps);
     error LpVaultNotSet();
     error LpVaultStakingVaultMismatch();
-    error LpVaultTreasuryMismatch(address vetroTreasury);
+    error LpVaultTreasuryMismatch(address surplusReceiver);
     error MaxAprTooHigh(uint256 aprBps, uint256 maxAprBps);
 
     /*/////////////////////////////////////////////////////////////
@@ -357,10 +357,10 @@ contract YieldManager is ReentrancyGuardTransient {
     function previewSquareLpVault() public view returns (uint256 _topUp, uint256 _clawBack) {
         IConcreteLPVault _vault = lpVault;
         if (address(_vault) == address(0)) return (0, 0);
-        uint256 _target = Math.mulDiv(_vault.neededSVusd(), lpVaultBufferBps, MAX_BPS);
-        uint256 _short = _vault.shortfallSVusd();
+        uint256 _target = Math.mulDiv(_vault.requiredSVusd(), lpVaultBufferBps, MAX_BPS);
+        uint256 _short = _vault.deficitSVusd();
         if (_short != 0) return (_short + _target, 0);
-        uint256 _extra = _vault.extraSVusd();
+        uint256 _extra = _vault.surplusSVusd();
         if (_extra < _target) return (_target - _extra, 0);
         return (0, _extra - _target);
     }
@@ -436,10 +436,10 @@ contract YieldManager is ReentrancyGuardTransient {
             uint256 _sVusdOut = _sVusd.deposit(_toppedUp, address(_vault));
             emit LpVaultToppedUp(_toppedUp, _sVusdOut);
         } else if (_clawBack != 0) {
-            address _vetroTreasury = _vault.vetroTreasury();
-            if (_vetroTreasury != address(this)) revert LpVaultTreasuryMismatch(_vetroTreasury);
+            address _receiver = _vault.surplusReceiver();
+            if (_receiver != address(this)) revert LpVaultTreasuryMismatch(_receiver);
             uint256 _sVusdIn;
-            (_sVusdIn, _clawedBack) = _vault.harvestExtraAssets(_clawBack);
+            (_sVusdIn, _clawedBack) = _vault.releaseSurplus(_clawBack);
             emit LpVaultClawedBack(_sVusdIn, _clawedBack);
         }
     }
