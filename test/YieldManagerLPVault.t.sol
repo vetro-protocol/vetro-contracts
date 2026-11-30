@@ -228,6 +228,28 @@ contract YieldManagerLPVaultTest is ConcreteLPVaultBase {
         yieldManager.rebalanceLpVault();
     }
 
+    /// @dev While the spoke is shut down the vault's exits and release are closed: nothing moves either way, and the
+    /// weekly batch still runs
+    function test_rebalance_spokeShutdownMovesNothing() public {
+        ct.setRate(1.01e18);
+        _harvestSpoke();
+        assertGt(yieldManager.previewRebalanceLpVault(), 0, "a top-up is due");
+        vm.prank(concrete);
+        spoke.setShutdown(true);
+        assertEq(yieldManager.previewRebalanceLpVault(), 0);
+        uint256 _bufferBefore = yieldManager.buffer();
+        vm.prank(keeper);
+        assertEq(yieldManager.rebalanceLpVault(), 0);
+        assertEq(yieldManager.buffer(), _bufferBefore, "nothing staked");
+
+        // A surplus is not released either, so the batch does not revert on it
+        _stakeToVault(100_000e18);
+        assertEq(yieldManager.previewRebalanceLpVault(), 0);
+        vm.prank(keeper);
+        (, int256 _lpVaultDelta,) = yieldManager.harvestRebalanceAndDistribute(sources, amounts, 1e18);
+        assertEq(_lpVaultDelta, 0);
+    }
+
     function test_rebalance_unsetIsNoOpInBatchAndRevertsAlone() public {
         vm.prank(admin);
         yieldManager.setLpVault(IConcreteLPVault(address(0)), 0);

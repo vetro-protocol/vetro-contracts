@@ -14,6 +14,9 @@ interface IConcreteLPVault {
     /// @notice sVUSD all shares require to be paid one ctDefiUSDT each
     function requiredSVusd() external view returns (uint256);
 
+    /// @notice The spoke the vault stakes and unstakes through
+    function spoke() external view returns (address);
+
     /// @notice sVUSD, which the vault holds as its stake
     function stakingVault() external view returns (address);
 

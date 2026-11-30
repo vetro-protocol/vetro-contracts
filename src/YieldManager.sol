@@ -12,6 +12,7 @@ import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/Reentrancy
 import {IConcreteLPVault} from "./interfaces/IConcreteLPVault.sol";
 import {IGateway} from "./interfaces/IGateway.sol";
 import {IPeggedToken} from "./interfaces/IPeggedToken.sol";
+import {ISpoke} from "./interfaces/ISpoke.sol";
 import {ITreasury} from "./interfaces/ITreasury.sol";
 import {IYieldDistributor} from "./interfaces/IYieldDistributor.sol";
 
@@ -26,7 +27,8 @@ import {IYieldDistributor} from "./interfaces/IYieldDistributor.sol";
 /// ctDefiUSDT whenever Concrete earns more. `rebalanceLpVault` covers that from the buffer: it brings the vault's sVUSD
 /// to what its shares require plus `lpVaultBufferBps` of that, about a week's gap kept ahead. Below it, the buffer
 /// stakes the difference to the vault; above it, the vault releases the surplus back into the buffer (its
-/// `surplusReceiver` must be this contract, with its `releaseSurplus` role). Weekly: harvest, rebalance, distribute
+/// `surplusReceiver` must be this contract, with its `releaseSurplus` role). Nothing moves while the vault's spoke is
+/// shut down: its exits are closed, so a top-up would sit idle there. Weekly: harvest, rebalance, distribute
 /// (`harvestRebalanceAndDistribute`), so the vault is topped up before the drip is sized.
 contract YieldManager is ReentrancyGuardTransient {
     using SafeERC20 for IERC20;
@@ -236,8 +238,8 @@ contract YieldManager is ReentrancyGuardTransient {
     /**
      * @notice KEEPER_ROLE: Bring the LP vault's sVUSD to what its shares require plus its buffer, staking the
      * difference from this contract's buffer or releasing the surplus into it
-     * @dev A top-up is limited by the buffer. Reverts while Concrete's share price is unreadable, and on a release
-     * while the spoke is shut down or in a loss (the vault refuses it).
+     * @dev A top-up is limited by the buffer. No-op while the vault's spoke is shut down. Reverts while Concrete's
+     * share price is unreadable, and on a release while the spoke is in a loss (the vault refuses it).
      * @return Pegged tokens moved into the LP vault: positive staked from the buffer, negative released into it
      */
     function rebalanceLpVault() external nonReentrant onlyRole(KEEPER_ROLE) returns (int256) {
@@ -349,11 +351,12 @@ contract YieldManager is ReentrancyGuardTransient {
     /**
      * @notice sVUSD `rebalanceLpVault` moves into the LP vault now, to bring its surplus to `lpVaultBufferBps` of what
      * its shares require: positive tops it up (its deficit plus that target), negative releases the surplus above it
-     * @dev 0 while no LP vault is set. A top-up is not limited by the buffer here.
+     * @dev 0 while no LP vault is set or its spoke is shut down (its exits and release are closed, so a top-up would
+     * sit idle there). A top-up is not limited by the buffer here.
      */
     function previewRebalanceLpVault() public view returns (int256) {
         IConcreteLPVault _vault = lpVault;
-        if (address(_vault) == address(0)) return 0;
+        if (address(_vault) == address(0) || ISpoke(_vault.spoke()).shutdown()) return 0;
         uint256 _target = Math.mulDiv(_vault.requiredSVusd(), lpVaultBufferBps, MAX_BPS);
         // The vault is either short (deficit) or covered (surplus), never both
         return _target.toInt256() + _vault.deficitSVusd().toInt256() - _vault.surplusSVusd().toInt256();
