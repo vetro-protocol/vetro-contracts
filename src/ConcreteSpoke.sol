@@ -369,12 +369,12 @@ contract ConcreteSpoke is ISpoke, AccessManagedUpgradeable, ReentrancyGuardTrans
     }
 
     /// @inheritdoc ISpoke
-    /// @dev Shares held at the share price. What this is above the spoke's supply is its yield.
+    /// @dev Shares held at the share price, shut down or not. What this is above the spoke's supply is its yield.
     function reserve() external view returns (uint256) {
         return _reserveAt(_getStorage(), sharePrice());
     }
 
-    /// @notice Whether the spoke is shut down (Concrete)
+    /// @inheritdoc ISpoke
     function shutdown() external view returns (bool) {
         return _getStorage().shutdown;
     }

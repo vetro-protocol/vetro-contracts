@@ -14,7 +14,12 @@ interface ISpoke {
     /// @notice Pegged token the Gateway mints against this spoke
     function peggedToken() external view returns (IPeggedToken);
 
-    /// @notice Value of the spoke's collateral, in pegged token units. The Gateway refuses a mint that leaves it below
-    /// the spoke's supply.
+    /// @notice Value of the spoke's collateral, in pegged token units, rounded down. The Gateway refuses a mint that
+    /// leaves it below the spoke's supply and harvests what it is above.
+    /// @dev Truthful, shut down or not, so the spoke's health stays visible. Reverts when the collateral cannot be
+    /// priced.
     function reserve() external view returns (uint256);
+
+    /// @notice Whether the spoke is shut down. The Gateway harvests nothing from a shut down spoke.
+    function shutdown() external view returns (bool);
 }
