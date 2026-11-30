@@ -21,10 +21,9 @@ abstract contract ConcreteLPVaultBase is ConcreteSpokeBase {
         vault = ConcreteLPVault(address(new ERC1967Proxy(address(new ConcreteLPVault()), _init)));
         _whitelist(spoke, address(vault));
 
-        bytes4[] memory _selectors = new bytes4[](3);
+        bytes4[] memory _selectors = new bytes4[](2);
         _selectors[0] = ConcreteLPVault.setWhitelisted.selector;
         _selectors[1] = ConcreteLPVault.releaseSurplus.selector;
-        _selectors[2] = ConcreteLPVault.setSurplusReceiver.selector;
         vm.startPrank(admin);
         manager.setTargetFunctionRole(address(vault), _selectors, VAULT_ROLE);
         manager.grantRole(VAULT_ROLE, vetroSafe, 0);
@@ -34,7 +33,6 @@ abstract contract ConcreteLPVaultBase is ConcreteSpokeBase {
         svusd.updateInstantWithdrawWhitelist(address(vault), true);
 
         vm.startPrank(vetroSafe);
-        vault.setSurplusReceiver(vetroSafe);
         vault.setWhitelisted(lp1, true);
         vault.setWhitelisted(lp2, true);
         vm.stopPrank();
@@ -224,7 +222,7 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         uint256 _extra = vault.surplusSVusd();
         assertApproxEqRel(svusd.previewRedeem(_extra), 40e18, 0.001e18, "1080 held - 1040 owed");
         vm.prank(vetroSafe);
-        (uint256 _sVusdIn, uint256 _vusdOut) = vault.releaseSurplus(type(uint256).max);
+        (uint256 _sVusdIn, uint256 _vusdOut) = vault.releaseSurplus(type(uint256).max, vetroSafe);
         assertEq(_sVusdIn, _extra);
         assertApproxEqRel(_vusdOut, 40e18, 0.001e18, "unstaked to VUSD, ready to drip again");
         assertEq(vusd.balanceOf(vetroSafe), _vusdOut);
@@ -260,7 +258,7 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         assertApproxEqAbs(vault.surplusSVusd(), 10e18, 1e12, "buffer left");
 
         vm.prank(vetroSafe);
-        (uint256 _swept,) = vault.releaseSurplus(0);
+        (uint256 _swept,) = vault.releaseSurplus(0, vetroSafe);
         assertEq(_swept, 0, "max 0 keeps the buffer");
 
         assertEq(_redeemAllToCt(lp1), 500e6, "exit at 1 ct, no top-up this week");
@@ -271,7 +269,7 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         _depositCt(lp1, 1_000e6);
         _stakeToVault(30e18);
         vm.prank(vetroSafe);
-        (uint256 _swept, uint256 _vusdOut) = vault.releaseSurplus(10e18);
+        (uint256 _swept, uint256 _vusdOut) = vault.releaseSurplus(10e18, vetroSafe);
         assertEq(_swept, 10e18);
         assertEq(_vusdOut, 10e18);
         assertApproxEqAbs(vault.surplusSVusd(), 20e18, 1e12);
@@ -293,7 +291,7 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         spoke.setShutdown(true);
         vm.prank(vetroSafe);
         vm.expectRevert(ConcreteLPVault.SpokeIsShutdown.selector);
-        vault.releaseSurplus(type(uint256).max);
+        vault.releaseSurplus(type(uint256).max, vetroSafe);
     }
 
     function test_deposit_returnsSharesMinted() public {
@@ -313,13 +311,13 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         ct.setRate(0.9e18);
         vm.prank(vetroSafe);
         vm.expectRevert(abi.encodeWithSelector(ConcreteLPVault.SpokeUndercollateralized.selector, 900e18, 1_000e18));
-        vault.releaseSurplus(type(uint256).max);
+        vault.releaseSurplus(type(uint256).max, vetroSafe);
 
         assertEq(_redeemAllToCt(lp1), 1_000e6);
         uint256 _left = svusd.balanceOf(address(vault));
         assertGe(_left, 150e18, "900 needed of 1050");
         vm.prank(vetroSafe);
-        (uint256 _swept,) = vault.releaseSurplus(type(uint256).max);
+        (uint256 _swept,) = vault.releaseSurplus(type(uint256).max, vetroSafe);
         assertEq(_swept, _left, "all of it once no shares are left");
     }
 
@@ -687,7 +685,7 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
 
         vm.prank(vetroSafe);
         vm.expectRevert(abi.encodeWithSelector(ConcreteLPVault.SpokeUndercollateralized.selector, 900e18, 1_000e18));
-        vault.releaseSurplus(type(uint256).max);
+        vault.releaseSurplus(type(uint256).max, vetroSafe);
 
         assertEq(_redeemAllToCt(lp1), 1_000e6, "the vault's own sVUSD still buys its ct back");
     }
@@ -721,14 +719,10 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         assertEq(_redeemAllToCt(lp1), 100e6);
     }
 
-    function test_surplusReceiver_receivesSurplusAndIsRestricted() public {
-        assertEq(vault.surplusReceiver(), vetroSafe);
-        vm.prank(stranger);
-        vm.expectRevert();
-        vault.setSurplusReceiver(stranger);
+    function test_releaseSurplus_refusesZeroReceiver() public {
         vm.prank(vetroSafe);
         vm.expectRevert(ConcreteLPVault.AddressIsZero.selector);
-        vault.setSurplusReceiver(address(0));
+        vault.releaseSurplus(type(uint256).max, address(0));
     }
 
     function test_restricted() public {
@@ -736,7 +730,7 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         vm.expectRevert();
         vault.setWhitelisted(stranger, true);
         vm.expectRevert();
-        vault.releaseSurplus(type(uint256).max);
+        vault.releaseSurplus(type(uint256).max, vetroSafe);
         vm.stopPrank();
     }
 
@@ -807,7 +801,6 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         _distributor.grantRole(_distributorRole, address(this));
         manager.grantRole(VAULT_ROLE, address(this), 0);
         vm.stopPrank();
-        vault.setSurplusReceiver(address(this));
 
         uint256 _coreTvl = 1_000_000e18;
         uint256 _coreWeekly = _coreTvl * 2_000 / 10_000 / 52; // 3,846.15
@@ -831,7 +824,7 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
                 vusd.approve(address(svusd), _vusd);
                 svusd.deposit(_vusd, address(vault));
             } else {
-                vault.releaseSurplus(type(uint256).max);
+                vault.releaseSurplus(type(uint256).max, address(this));
             }
             // Drip everything left, the released extra included
             uint256 _r = vusd.balanceOf(address(this));
@@ -864,7 +857,7 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
             vusd.approve(address(svusd), _moved);
             svusd.deposit(_moved, address(vault));
         } else {
-            (, _moved) = vault.releaseSurplus(type(uint256).max);
+            (, _moved) = vault.releaseSurplus(type(uint256).max, address(this));
         }
     }
 
@@ -884,7 +877,6 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         _distributor.grantRole(_distributorRole, address(this));
         manager.grantRole(VAULT_ROLE, address(this), 0);
         vm.stopPrank();
-        vault.setSurplusReceiver(address(this));
 
         uint256 _coreTvl = 1_000_000e18;
         uint256 _coreWeekly = _coreTvl * 800 / 10_000 / 52; // 1,538.46
@@ -950,7 +942,7 @@ contract ConcreteLPVaultFlowTest is ConcreteLPVaultTest {
                 _topUp();
             } else {
                 vm.prank(vetroSafe);
-                vault.releaseSurplus(type(uint256).max);
+                vault.releaseSurplus(type(uint256).max, address(this));
             }
             assertEq(vault.deficitSVusd(), 0, "rebalanced");
             assertEq(vault.previewRedeem(1_000_000e6), 1_000_000e6, "1 ct per share");

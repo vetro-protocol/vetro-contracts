@@ -29,7 +29,7 @@ import {ITreasury} from "./interfaces/ITreasury.sol";
  * - ctDefiUSDT earned more: it stakes sVUSD to the vault (`deficitSVusd` is what is missing), keeping about a week's
  *   gap ahead so exits stay open between rebalances
  * - sVUSD earned more: `releaseSurplus` unstakes the stake above what the shares require and sends the VUSD to the
- *   `surplusReceiver` (the YieldManager), which drips it again
+ *   YieldManager, which drips it again
  * Concrete LPs get exactly ctDefiUSDT's yield, never less, and the surplus goes back, so core stakers keep theirs.
  *
  * WHILE SHORT
@@ -63,7 +63,8 @@ import {ITreasury} from "./interfaces/ITreasury.sol";
  * (the vault unstakes the surplus itself).
  *
  * ROLES (AccessManager)
- * @dev `setWhitelisted` and `setSurplusReceiver` (delayed) and `releaseSurplus` (the YieldManager) are `restricted`.
+ * @dev `setWhitelisted` (delayed) and `releaseSurplus` are `restricted`. Only the YieldManager may hold the
+ * `releaseSurplus` role: the caller names the receiver, and the YieldManager names itself.
  */
 contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedUpgradeable, ReentrancyGuardTransient {
     using SafeERC20 for IERC20;
@@ -88,7 +89,6 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
         IERC4626 sVusd;
         uint256 assetUnit;
         EnumerableSet.AddressSet whitelist;
-        address surplusReceiver;
     }
 
     bytes32 private constant CONCRETE_LP_VAULT_STORAGE_LOCATION =
@@ -118,7 +118,6 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
         uint256 sVusdIn,
         uint256 assetsOut
     );
-    event SurplusReceiverUpdated(address indexed previousReceiver, address indexed newReceiver);
     event SurplusReleased(address indexed receiver, uint256 sVusdIn, uint256 peggedTokenOut);
     event WhitelistUpdated(address indexed account, bool status);
 
@@ -187,37 +186,29 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
 
     /**
      * @notice Restricted (the YieldManager): unstake up to `max_` of the stake above what the shares require and send
-     * the VUSD to `surplusReceiver`, to be dripped to sVUSD stakers again
+     * the VUSD to `receiver_`, to be dripped to sVUSD stakers again
      * @dev `max_` leaves Vetro's buffer in the vault. Refused while shares are out and the spoke is shut down (its rate
      * is not trusted) or worth less than its supply (a dip makes the shares look cheaper in sVUSD, and the surplus is
      * needed again once the price recovers). With no shares left all of the stake is surplus.
      * @param max_ Most sVUSD to unstake
+     * @param receiver_ Receiver of the VUSD
      * @return _released sVUSD unstaked
-     * @return _vusdOut VUSD sent to `surplusReceiver`
+     * @return _vusdOut VUSD sent to `receiver_`
      */
-    function releaseSurplus(uint256 max_)
+    function releaseSurplus(uint256 max_, address receiver_)
         external
         restricted
         nonReentrant
         returns (uint256 _released, uint256 _vusdOut)
     {
+        if (receiver_ == address(0)) revert AddressIsZero();
         ConcreteLPVaultStorage storage $ = _getStorage();
-        address _receiver = $.surplusReceiver;
-        if (_receiver == address(0)) revert AddressIsZero();
         if (totalSupply() != 0) _checkSpokeHealthy($);
         _released = Math.min(surplusSVusd(), max_);
         if (_released != 0) {
-            _vusdOut = $.sVusd.redeem(_released, _receiver, address(this));
-            emit SurplusReleased(_receiver, _released, _vusdOut);
+            _vusdOut = $.sVusd.redeem(_released, receiver_, address(this));
+            emit SurplusReleased(receiver_, _released, _vusdOut);
         }
-    }
-
-    /// @notice Restricted (delayed): set the receiver of the released surplus, as VUSD (the YieldManager)
-    function setSurplusReceiver(address surplusReceiver_) external restricted {
-        if (surplusReceiver_ == address(0)) revert AddressIsZero();
-        ConcreteLPVaultStorage storage $ = _getStorage();
-        emit SurplusReceiverUpdated($.surplusReceiver, surplusReceiver_);
-        $.surplusReceiver = surplusReceiver_;
     }
 
     /// @notice Restricted (delayed): add or remove a wallet allowed to deposit and hold shares
@@ -259,11 +250,6 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
     /// @notice sVUSD, which the vault holds as its stake
     function stakingVault() external view returns (address) {
         return address(_getStorage().sVusd);
-    }
-
-    /// @notice Receiver of the released surplus, as VUSD
-    function surplusReceiver() external view returns (address) {
-        return _getStorage().surplusReceiver;
     }
 
     /*/////////////////////////////////////////////////////////////

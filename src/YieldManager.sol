@@ -26,8 +26,8 @@ import {IYieldDistributor} from "./interfaces/IYieldDistributor.sol";
 /// The drip runs at the lowest source's rate (the keeper sizes it), so the Concrete LP vault's sVUSD earns less than
 /// ctDefiUSDT whenever Concrete earns more. `rebalanceLpVault` covers that from the buffer: it brings the vault's sVUSD
 /// to what its shares require plus `lpVaultBufferBps` of that, about a week's gap kept ahead. Below it, the buffer
-/// stakes the difference to the vault; above it, the vault releases the surplus back into the buffer (its
-/// `surplusReceiver` must be this contract, with its `releaseSurplus` role). Nothing moves while the vault's spoke is
+/// stakes the difference to the vault; above it, the vault releases the surplus back into the buffer (this contract
+/// holds the vault's `releaseSurplus` role). Nothing moves while the vault's spoke is
 /// shut down: its exits are closed, so a top-up would sit idle there. Weekly: harvest, rebalance, distribute
 /// (`harvestRebalanceAndDistribute`), so the vault is topped up before the drip is sized.
 contract YieldManager is ReentrancyGuardTransient {
@@ -101,7 +101,6 @@ contract YieldManager is ReentrancyGuardTransient {
     error LpVaultBufferTooHigh(uint256 bufferBps, uint256 maxBufferBps);
     error LpVaultNotSet();
     error LpVaultStakingVaultMismatch();
-    error LpVaultSurplusReceiverMismatch(address surplusReceiver);
     error MaxAprTooHigh(uint256 aprBps, uint256 maxAprBps);
 
     /*/////////////////////////////////////////////////////////////
@@ -427,9 +426,7 @@ contract YieldManager is ReentrancyGuardTransient {
         if (address(_vault) == address(0)) return 0;
         int256 _sVusdDelta = previewRebalanceLpVault();
         if (_sVusdDelta > 0) {
-            address _receiver = _vault.surplusReceiver();
-            if (_receiver != address(this)) revert LpVaultSurplusReceiverMismatch(_receiver);
-            (uint256 _sVusdIn, uint256 _released) = _vault.releaseSurplus(uint256(_sVusdDelta));
+            (uint256 _sVusdIn, uint256 _released) = _vault.releaseSurplus(uint256(_sVusdDelta), address(this));
             emit LpVaultRebalanced(_sVusdIn.toInt256(), _released.toInt256());
             return _released.toInt256();
         }

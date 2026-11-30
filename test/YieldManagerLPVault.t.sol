@@ -24,8 +24,6 @@ contract YieldManagerLPVaultTest is ConcreteLPVaultBase {
         manager.grantRole(VAULT_ROLE, address(yieldManager), 0);
         yieldManager.setLpVault(IConcreteLPVault(address(vault)), BUFFER_BPS);
         vm.stopPrank();
-        vm.prank(vetroSafe);
-        vault.setSurplusReceiver(address(yieldManager));
 
         _coreDeposit(alice, CORE_TVL / 1e12);
         vm.startPrank(alice);
@@ -207,15 +205,6 @@ contract YieldManagerLPVaultTest is ConcreteLPVaultBase {
         _delta = yieldManager.rebalanceLpVault();
         assertLt(_delta, 0);
         assertEq(vault.deficitSVusd(), 0);
-    }
-
-    function test_rebalance_releaseNeedsThisAsSurplusReceiver() public {
-        _stakeToVault(50_000e18);
-        vm.prank(vetroSafe);
-        vault.setSurplusReceiver(vetroSafe);
-        vm.prank(keeper);
-        vm.expectRevert(abi.encodeWithSelector(YieldManager.LpVaultSurplusReceiverMismatch.selector, vetroSafe));
-        yieldManager.rebalanceLpVault();
     }
 
     /// @dev After a loss the vault refuses the release, so the batch reverts: the keeper falls back to
