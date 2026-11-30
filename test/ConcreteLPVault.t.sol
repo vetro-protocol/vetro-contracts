@@ -353,6 +353,63 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         assertApproxEqRel(svusd.previewRedeem(svusd.balanceOf(address(vault))), 40e18, 0.001e18, "extra left");
     }
 
+    /// @dev Capped by what the spoke can pay (its supply, after the ctDefiUSDT rate rose without a harvest, while
+    /// the vault holds more sVUSD than the spoke's VUSD backs): the exit pays exactly its preview and never asks the
+    /// spoke for more than it can burn or pay
+    function testFuzz_emergency_cappedBySpokePaysPreview(
+        uint256 deposit_,
+        uint256 rateRiseBps_,
+        uint256 extra_,
+        uint256 drip_,
+        uint256 elapsed_
+    ) public {
+        // Well under the spoke's mint limit, so no dust mint room is left for the deposit check
+        deposit_ = bound(deposit_, 1e6, 5_000_000e6);
+        rateRiseBps_ = bound(rateRiseBps_, 1, 5_000);
+        extra_ = bound(extra_, 1e18, 1_000_000e18) / 1e12 * 1e12;
+        drip_ = bound(drip_, 0, 100_000e18);
+        elapsed_ = bound(elapsed_, 0, 30 days);
+
+        _depositCt(lp1, deposit_);
+        _stakeToVault(extra_);
+        if (drip_ >= 1e12) _drip(drip_);
+        _skip(elapsed_);
+        ct.setRate(1e18 + 1e18 * rateRiseBps_ / 10_000);
+
+        uint256 _shares = vault.balanceOf(lp1);
+        uint256 _preview = vault.previewEmergencyWithdraw(_shares);
+        uint256 _ctBefore = ct.balanceOf(lp1);
+        vm.prank(lp1);
+        uint256 _out = vault.emergencyWithdraw(_shares, lp1, lp1);
+        assertEq(_out, _preview, "pays the preview");
+        assertEq(ct.balanceOf(lp1) - _ctBefore, _out, "receiver gets what is returned");
+        assertLe(_out, _shares, "at most one ct per share");
+    }
+
+    /// @dev Same state, through the max and preview functions: `redeem` and `withdraw` at their max fit what the
+    /// spoke can burn and pay too
+    function testFuzz_reads_matchWhenSpokeCapsExits(
+        uint256 deposit_,
+        uint256 rateRiseBps_,
+        uint256 extra_,
+        uint256 drip_,
+        uint256 elapsed_
+    ) public {
+        // Well under the spoke's mint limit, so no dust mint room is left for the deposit check
+        deposit_ = bound(deposit_, 1e6, 5_000_000e6);
+        rateRiseBps_ = bound(rateRiseBps_, 1, 5_000);
+        extra_ = bound(extra_, 1e18, 1_000_000e18) / 1e12 * 1e12;
+        drip_ = bound(drip_, 0, 100_000e18);
+        elapsed_ = bound(elapsed_, 0, 30 days);
+
+        _depositCt(lp1, deposit_);
+        _stakeToVault(extra_);
+        if (drip_ >= 1e12) _drip(drip_);
+        _skip(elapsed_);
+        ct.setRate(1e18 + 1e18 * rateRiseBps_ / 10_000);
+        _assertReadsMatch(lp1);
+    }
+
     /// @dev Shut down, Concrete handles its LPs' exit: the emergency exit waits too
     function test_emergency_refusedWhileSpokeShutDown() public {
         _depositCt(lp1, 1_000e6);
@@ -396,6 +453,25 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         vm.prank(stranger);
         vm.expectRevert();
         vault.emergencyWithdraw(1e6, stranger, lp1);
+    }
+
+    /// @dev Off the spoke's whitelist the unstake can't run: the preview reverts where the exit does
+    function test_emergency_refusedWhileVaultNotOnSpokeWhitelist() public {
+        _depositCt(lp1, 1_000e6);
+        bytes memory _data = abi.encodeCall(spoke.setWhitelisted, (address(vault), false));
+        vm.prank(vetro);
+        manager.schedule(address(spoke), _data, 0);
+        _skip(DELAY);
+        vm.prank(vetro);
+        manager.execute(address(spoke), _data);
+
+        assertEq(vault.maxRedeem(lp1), 0);
+        bytes memory _err = abi.encodeWithSelector(ConcreteLPVault.NotWhitelisted.selector, address(vault));
+        vm.expectRevert(_err);
+        vault.previewEmergencyWithdraw(1_000e6);
+        vm.prank(lp1);
+        vm.expectRevert(_err);
+        vault.emergencyWithdraw(1_000e6, lp1, lp1);
     }
 
     function test_emergency_sanctionedReceiverRefused() public {
