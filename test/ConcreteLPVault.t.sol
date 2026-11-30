@@ -363,7 +363,6 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         uint256 drip_,
         uint256 elapsed_
     ) public {
-        // Well under the spoke's mint limit, so no dust mint room is left for the deposit check
         deposit_ = bound(deposit_, 1e6, 5_000_000e6);
         rateRiseBps_ = bound(rateRiseBps_, 1, 5_000);
         extra_ = bound(extra_, 1e18, 1_000_000e18) / 1e12 * 1e12;
@@ -395,8 +394,8 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         uint256 drip_,
         uint256 elapsed_
     ) public {
-        // Well under the spoke's mint limit, so no dust mint room is left for the deposit check
-        deposit_ = bound(deposit_, 1e6, 5_000_000e6);
+        // Up to the spoke's whole mint limit, so the deposit check also meets too little left to mint a share
+        deposit_ = bound(deposit_, 1e6, 10_000_000e6);
         rateRiseBps_ = bound(rateRiseBps_, 1, 5_000);
         extra_ = bound(extra_, 1e18, 1_000_000e18) / 1e12 * 1e12;
         drip_ = bound(drip_, 0, 100_000e18);
