@@ -170,7 +170,7 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         vault.withdraw(1e6, lp1, lp1);
         vm.stopPrank();
 
-        assertEq(_emergencyWithdrawAll(lp1), 500e18, "pro rata: half of 1000 sVUSD, worth 454.5 ct");
+        assertEq(_emergencyWithdrawAll(lp1), 454_545454, "pro rata: half of 1000 sVUSD, 500 VUSD at 1.1 a ct");
         _topUp();
         assertEq(_redeemAllToCt(lp2), 500e6, "whole once topped up");
     }
@@ -281,7 +281,7 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
     function test_buffer_emergencyKeepsBuffer() public {
         _depositCt(lp1, 1_000e6);
         _stakeToVault(50e18);
-        assertEq(_emergencyWithdrawAll(lp1), 1_000e18, "1000 ct at 1.0, not 1050");
+        assertEq(_emergencyWithdrawAll(lp1), 1_000e6, "1000 ct, not 1050");
         assertEq(svusd.balanceOf(address(vault)), 50e18, "buffer left for Vetro");
     }
 
@@ -324,20 +324,23 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
     }
 
     /*/////////////////////////////////////////////////////////////
-                    EMERGENCY EXIT: PRO RATA SVUSD
+                EMERGENCY EXIT: PRO RATA, PAID IN CTDEFIUSDT
     /////////////////////////////////////////////////////////////*/
 
-    /// @dev While short, each LP leaves with its pro rata sVUSD and no top-up is pulled
-    function test_emergency_proRataSVusdWhileShort() public {
+    /// @dev While short, each LP leaves with the ctDefiUSDT its pro rata sVUSD redeems to
+    function test_emergency_proRataCtWhileShort() public {
         _depositCt(lp1, 500e6);
         _depositCt(lp2, 500e6);
         ct.setRate(1.1e18);
         _harvestSpoke();
 
-        assertEq(_emergencyWithdrawAll(lp1), 500e18, "half the vault's 1000 sVUSD");
-        assertEq(svusd.balanceOf(lp1), 500e18);
-        assertEq(_emergencyWithdrawAll(lp2), 500e18);
+        uint256 _ctBefore = ct.balanceOf(lp1);
+        assertEq(_emergencyWithdrawAll(lp1), 454_545454, "half the vault's 1000 sVUSD: 500 VUSD at 1.1");
+        assertEq(ct.balanceOf(lp1) - _ctBefore, 454_545454, "paid in ctDefiUSDT");
+        assertEq(svusd.balanceOf(lp1), 0, "no sVUSD to the LP");
+        assertEq(_emergencyWithdrawAll(lp2), 454_545454);
         assertEq(vault.totalSupply(), 0);
+        assertEq(svusd.balanceOf(address(vault)), 0);
     }
 
     /// @dev With an extra, the payout stops at 1 ct per share and the extra stays for Vetro
@@ -346,8 +349,7 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         ct.setRate(1.04e18);
         _drip(80e18);
         _harvestSpoke();
-        uint256 _out = _emergencyWithdrawAll(lp1);
-        assertApproxEqRel(svusd.previewRedeem(_out), 1_040e18, 0.0001e18, "1000 ct at 1.04");
+        assertEq(_emergencyWithdrawAll(lp1), 1_000e6, "one ct per share");
         assertApproxEqRel(svusd.previewRedeem(svusd.balanceOf(address(vault))), 40e18, 0.001e18, "extra left");
     }
 
@@ -364,14 +366,14 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         vault.emergencyWithdraw(1_000e6, lp1, lp1);
     }
 
-    /// @dev Concrete's share price unreadable: no exit at a price that may be stale, the emergency exit waits for a
-    /// live one
+    /// @dev Concrete's share price unreadable: nothing is valued or paid until it is readable again
     function test_emergency_refusedWhilePriceUnreadable() public {
         _depositCt(lp1, 1_000e6);
         vm.mockCallRevert(address(ct), abi.encodeWithSelector(ct.convertToAssets.selector), "paused");
-        // The ERC-4626 views don't revert: they value the stake at the last price read
-        assertEq(vault.totalAssets(), 1_000e6);
-        assertEq(vault.previewRedeem(1_000e6), 1_000e6);
+        vm.expectRevert(bytes("paused"));
+        vault.totalAssets();
+        vm.expectRevert(bytes("paused"));
+        vault.previewRedeem(1_000e6);
         assertEq(vault.maxRedeem(lp1), 0, "normal exits wait for a price");
         vm.expectRevert(bytes("paused"));
         vault.previewEmergencyWithdraw(1_000e6);
@@ -384,9 +386,10 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         _depositCt(lp1, 1_000e6);
         vm.prank(lp1);
         vault.approve(lp2, 400e6);
+        uint256 _ctBefore = ct.balanceOf(lp2);
         vm.prank(lp2);
-        assertEq(vault.emergencyWithdraw(400e6, lp2, lp1), 400e18);
-        assertEq(svusd.balanceOf(lp2), 400e18);
+        assertEq(vault.emergencyWithdraw(400e6, lp2, lp1), 400e6);
+        assertEq(ct.balanceOf(lp2) - _ctBefore, 400e6);
         assertEq(vault.balanceOf(lp1), 600e6);
         assertEq(vault.allowance(lp1, lp2), 0);
 
@@ -419,50 +422,63 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
 
     /// @dev Each max is callable as is and each preview is exactly what the call returns (state restored after each)
     function _assertReadsMatch(address lp_) internal {
-        uint256 _snap = vm.snapshotState();
+        _assertRedeemRead(lp_);
+        _assertWithdrawRead(lp_);
+        _assertEmergencyRead(lp_);
+        _assertDepositRead(lp_);
+    }
 
+    function _assertRedeemRead(address lp_) internal {
         uint256 _maxRedeem = vault.maxRedeem(lp_);
-        if (_maxRedeem != 0) {
-            uint256 _preview = vault.previewRedeem(_maxRedeem);
-            uint256 _ctBefore = ct.balanceOf(lp_);
-            vm.prank(lp_);
-            assertEq(vault.redeem(_maxRedeem, lp_, lp_), _preview, "previewRedeem");
-            assertGe(ct.balanceOf(lp_) - _ctBefore, _preview, "redeem pays at least the preview");
-            vm.revertToState(_snap);
-        }
+        if (_maxRedeem == 0) return;
+        uint256 _snap = vm.snapshotState();
+        uint256 _preview = vault.previewRedeem(_maxRedeem);
+        uint256 _ctBefore = ct.balanceOf(lp_);
+        vm.prank(lp_);
+        assertEq(vault.redeem(_maxRedeem, lp_, lp_), _preview, "previewRedeem");
+        assertGe(ct.balanceOf(lp_) - _ctBefore, _preview, "redeem pays at least the preview");
+        vm.revertToState(_snap);
+    }
 
+    function _assertWithdrawRead(address lp_) internal {
         uint256 _maxWithdraw = vault.maxWithdraw(lp_);
-        if (_maxWithdraw != 0) {
-            uint256 _preview = vault.previewWithdraw(_maxWithdraw);
-            assertLe(_preview, vault.balanceOf(lp_), "maxWithdraw within the owner's shares");
+        if (_maxWithdraw == 0) return;
+        uint256 _snap = vm.snapshotState();
+        uint256 _preview = vault.previewWithdraw(_maxWithdraw);
+        assertLe(_preview, vault.balanceOf(lp_), "maxWithdraw within the owner's shares");
+        uint256 _ctBefore = ct.balanceOf(lp_);
+        vm.prank(lp_);
+        assertEq(vault.withdraw(_maxWithdraw, lp_, lp_), _preview, "previewWithdraw");
+        assertGe(ct.balanceOf(lp_) - _ctBefore, _maxWithdraw, "withdraw pays at least the assets");
+        vm.revertToState(_snap);
+    }
+
+    /// @dev Reverts where the call does (spoke shut down, price unreadable)
+    function _assertEmergencyRead(address lp_) internal {
+        uint256 _shares = vault.balanceOf(lp_);
+        uint256 _snap = vm.snapshotState();
+        try vault.previewEmergencyWithdraw(_shares) returns (uint256 _preview) {
+            if (_preview == 0) return;
             uint256 _ctBefore = ct.balanceOf(lp_);
             vm.prank(lp_);
-            assertEq(vault.withdraw(_maxWithdraw, lp_, lp_), _preview, "previewWithdraw");
-            assertGe(ct.balanceOf(lp_) - _ctBefore, _maxWithdraw, "withdraw pays at least the assets");
-            vm.revertToState(_snap);
-        }
-
-        uint256 _shares = vault.balanceOf(lp_);
-        // Reverts where the call does (spoke shut down, price unreadable)
-        try vault.previewEmergencyWithdraw(_shares) returns (uint256 _previewEmergency) {
-            if (_previewEmergency != 0) {
-                vm.prank(lp_);
-                assertEq(vault.emergencyWithdraw(_shares, lp_, lp_), _previewEmergency, "previewEmergencyWithdraw");
-                vm.revertToState(_snap);
-            }
+            assertEq(vault.emergencyWithdraw(_shares, lp_, lp_), _preview, "previewEmergencyWithdraw");
+            assertEq(ct.balanceOf(lp_) - _ctBefore, _preview, "emergency pays the preview in ctDefiUSDT");
         } catch {
             vm.prank(lp_);
             vm.expectRevert();
             vault.emergencyWithdraw(_shares, lp_, lp_);
         }
+        vm.revertToState(_snap);
+    }
 
+    function _assertDepositRead(address lp_) internal {
         uint256 _maxDeposit = vault.maxDeposit(lp_);
-        if (_maxDeposit != 0) {
-            uint256 _assets = Math.min(_maxDeposit, 1_000e6);
-            uint256 _preview = vault.previewDeposit(_assets);
-            assertEq(_depositCt(lp_, _assets), _preview, "previewDeposit");
-            vm.revertToState(_snap);
-        }
+        if (_maxDeposit == 0) return;
+        uint256 _snap = vm.snapshotState();
+        uint256 _assets = Math.min(_maxDeposit, 1_000e6);
+        uint256 _preview = vault.previewDeposit(_assets);
+        assertEq(_depositCt(lp_, _assets), _preview, "previewDeposit");
+        vm.revertToState(_snap);
     }
 
     function test_reads_covered() public {
@@ -765,6 +781,18 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
     /// shares need and the square-up is about nothing. Core stakers earn 6%; the core yield above it stays with Vetro.
     /// The first week's spoke yield goes to the vault's top-up (no drip has reached it yet), so the treasury funds the
     /// first drip once: a float of about the vault's weekly yield, returned when the vault leaves sVUSD.
+    /// @dev Squares the vault from this contract's VUSD: stakes the deficit, or releases the surplus here
+    function _squareFromThis() internal returns (uint256 _moved) {
+        uint256 _deficit = vault.deficitSVusd();
+        if (_deficit > 0) {
+            _moved = svusd.previewMint(_deficit) + 1;
+            vusd.approve(address(svusd), _moved);
+            svusd.deposit(_moved, address(vault));
+        } else {
+            (, _moved) = vault.releaseSurplus(type(uint256).max);
+        }
+    }
+
     function test_lowestRateDrip_oneMillionCoreThirtyMillionCt() public {
         vm.prank(admin);
         gateway.increaseSpokeMintLimit(address(spoke), 31_000_000e18);
@@ -801,15 +829,7 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
             gateway.harvest(address(0), address(this), type(uint256).max);
             gateway.harvest(address(spoke), address(this), type(uint256).max);
             vm.stopPrank();
-            uint256 _moved;
-            uint256 _deficit = vault.deficitSVusd();
-            if (_deficit > 0) {
-                _moved = svusd.previewMint(_deficit) + 1;
-                vusd.approve(address(svusd), _moved);
-                svusd.deposit(_moved, address(vault));
-            } else {
-                (, _moved) = vault.releaseSurplus(type(uint256).max);
-            }
+            uint256 _moved = _squareFromThis();
             uint256 _drip = svusd.totalAssets() * 600 / 10_000 / 52;
             uint256 _held = vusd.balanceOf(address(this));
             if (_held < _drip) {
