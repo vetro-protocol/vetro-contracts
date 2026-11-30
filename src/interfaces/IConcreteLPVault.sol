@@ -2,7 +2,7 @@
 
 pragma solidity 0.8.30;
 
-/// @title IConcreteLPVault - What the YieldManager needs from the Concrete LP vault to square it up each week
+/// @title IConcreteLPVault - What the YieldManager needs from the Concrete LP vault to rebalance it each week
 interface IConcreteLPVault {
     /// @notice sVUSD the stake is short of what the shares require, plus a rounding margin. 0 when covered.
     function deficitSVusd() external view returns (uint256);

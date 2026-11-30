@@ -7,11 +7,12 @@ import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IER
 import {IERC4626} from "@openzeppelin/contracts/interfaces/IERC4626.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
+import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
-import {IPeggedToken} from "./interfaces/IPeggedToken.sol";
-import {ITreasury} from "./interfaces/ITreasury.sol";
 import {IConcreteLPVault} from "./interfaces/IConcreteLPVault.sol";
 import {IGateway} from "./interfaces/IGateway.sol";
+import {IPeggedToken} from "./interfaces/IPeggedToken.sol";
+import {ITreasury} from "./interfaces/ITreasury.sol";
 import {IYieldDistributor} from "./interfaces/IYieldDistributor.sol";
 
 /// @title YieldManager: Buffered, rate-targeted staker yield
@@ -22,14 +23,15 @@ import {IYieldDistributor} from "./interfaces/IYieldDistributor.sol";
 ///
 /// LP VAULT
 /// The drip runs at the lowest source's rate (the keeper sizes it), so the Concrete LP vault's sVUSD earns less than
-/// ctDefiUSDT whenever Concrete earns more. `squareLpVault` covers that from the buffer: it brings the vault's sVUSD
-/// above what its shares need back to `lpVaultBufferBps` of that need, about a week's gap kept ahead. Short of it,
-/// the buffer stakes the difference to the vault; above it, the surplus is unstaked back into the buffer (the vault's
-/// `surplusReceiver` must be this contract, with its `releaseSurplus` role). Weekly: harvest, square, distribute
-/// (`harvestSquareAndDistribute`), so the vault is topped up before the drip is sized.
+/// ctDefiUSDT whenever Concrete earns more. `rebalanceLpVault` covers that from the buffer: it brings the vault's sVUSD
+/// to what its shares require plus `lpVaultBufferBps` of that, about a week's gap kept ahead. Below it, the buffer
+/// stakes the difference to the vault; above it, the vault releases the surplus back into the buffer (its
+/// `surplusReceiver` must be this contract, with its `releaseSurplus` role). Weekly: harvest, rebalance, distribute
+/// (`harvestRebalanceAndDistribute`), so the vault is topped up before the drip is sized.
 contract YieldManager is ReentrancyGuardTransient {
     using SafeERC20 for IERC20;
     using SafeERC20 for IPeggedToken;
+    using SafeCast for uint256;
 
     /*/////////////////////////////////////////////////////////////
                         STATE VARIABLES
@@ -61,7 +63,7 @@ contract YieldManager is ReentrancyGuardTransient {
     /// @notice Max pegged tokens dripped per 7 days, whatever `totalAssets` or `yieldDuration` do
     uint256 public absoluteCap;
 
-    /// @notice Concrete LP vault squared up from the buffer (zero when off)
+    /// @notice Concrete LP vault rebalanced from the buffer (zero when off)
     IConcreteLPVault public lpVault;
 
     /// @notice sVUSD the LP vault keeps above what its shares need, in BPS of that need
@@ -77,8 +79,8 @@ contract YieldManager is ReentrancyGuardTransient {
     event AbsoluteCapUpdated(uint256 previousCap, uint256 newCap);
     event Distributed(address indexed caller, uint256 amount, uint256 bufferLeft);
     event Harvested(address indexed source, uint256 amount);
-    event LpVaultClawedBack(uint256 sVusdIn, uint256 peggedTokenOut);
-    event LpVaultToppedUp(uint256 peggedTokenIn, uint256 sVusdOut);
+    /// @notice Positive moved into the LP vault from the buffer, negative released from it into the buffer
+    event LpVaultRebalanced(int256 sVusdDelta, int256 peggedTokenDelta);
     event LpVaultUpdated(address indexed previousVault, address indexed newVault, uint256 bufferBps);
     event MaxAprUpdated(uint256 previousAprBps, uint256 newAprBps);
     event Swept(address indexed token, uint256 amount, address indexed receiver);
@@ -97,7 +99,7 @@ contract YieldManager is ReentrancyGuardTransient {
     error LpVaultBufferTooHigh(uint256 bufferBps, uint256 maxBufferBps);
     error LpVaultNotSet();
     error LpVaultStakingVaultMismatch();
-    error LpVaultTreasuryMismatch(address surplusReceiver);
+    error LpVaultSurplusReceiverMismatch(address surplusReceiver);
     error MaxAprTooHigh(uint256 aprBps, uint256 maxAprBps);
 
     /*/////////////////////////////////////////////////////////////
@@ -168,6 +170,8 @@ contract YieldManager is ReentrancyGuardTransient {
 
     /**
      * @notice KEEPER_ROLE: `harvestBatch` then one `distribute`
+     * @dev Does not rebalance the LP vault: while one is set, use `harvestRebalanceAndDistribute`, and this only while
+     * the rebalance can't run.
      * @param sources_ `address(0)` for the core, else registered spokes
      * @param amounts_ Most to harvest from each source, matching `sources_`; `type(uint256).max` for all of it
      * @param distributeAmount_ Max pegged tokens to send to the YieldDistributor, nonzero
@@ -203,18 +207,18 @@ contract YieldManager is ReentrancyGuardTransient {
     }
 
     /**
-     * @notice KEEPER_ROLE: `harvestBatch`, then `squareLpVault`, then one `distribute`
-     * @dev Squaring first funds the LP vault before the drip takes the buffer. Reverts where `squareLpVault` does
-     * (Concrete paused, a claw-back during a ctDefiUSDT loss): use `harvestAndDistribute` then.
+     * @notice KEEPER_ROLE: `harvestBatch`, then `rebalanceLpVault`, then one `distribute`
+     * @dev Rebalancing first funds the LP vault before the drip takes the buffer. Reverts where `rebalanceLpVault`
+     * does (Concrete's share price unreadable, a release during a ctDefiUSDT loss): use `harvestAndDistribute` then.
      * @param sources_ `address(0)` for the core, else registered spokes
      * @param amounts_ Most to harvest from each source, matching `sources_`; `type(uint256).max` for all of it
      * @param distributeAmount_ Max pegged tokens to send to the YieldDistributor, nonzero
      * @return _minted Pegged tokens added to the buffer
-     * @return _toppedUp Pegged tokens staked to the LP vault
-     * @return _clawedBack Pegged tokens unstaked from the LP vault into the buffer
+     * @return _lpVaultDelta Pegged tokens moved into the LP vault: positive staked from the buffer, negative released
+     * into it
      * @return _distributed Pegged tokens sent to the YieldDistributor
      */
-    function harvestSquareAndDistribute(
+    function harvestRebalanceAndDistribute(
         address[] calldata sources_,
         uint256[] calldata amounts_,
         uint256 distributeAmount_
@@ -222,11 +226,23 @@ contract YieldManager is ReentrancyGuardTransient {
         external
         nonReentrant
         onlyRole(KEEPER_ROLE)
-        returns (uint256 _minted, uint256 _toppedUp, uint256 _clawedBack, uint256 _distributed)
+        returns (uint256 _minted, int256 _lpVaultDelta, uint256 _distributed)
     {
         _minted = _harvestBatch(sources_, amounts_);
-        (_toppedUp, _clawedBack) = _squareLpVault();
+        _lpVaultDelta = _rebalanceLpVault();
         _distributed = _distribute(distributeAmount_);
+    }
+
+    /**
+     * @notice KEEPER_ROLE: Bring the LP vault's sVUSD to what its shares require plus its buffer, staking the
+     * difference from this contract's buffer or releasing the surplus into it
+     * @dev A top-up is limited by the buffer. Reverts while Concrete's share price is unreadable, and on a release
+     * while the spoke is shut down or in a loss (the vault refuses it).
+     * @return Pegged tokens moved into the LP vault: positive staked from the buffer, negative released into it
+     */
+    function rebalanceLpVault() external nonReentrant onlyRole(KEEPER_ROLE) returns (int256) {
+        if (address(lpVault) == address(0)) revert LpVaultNotSet();
+        return _rebalanceLpVault();
     }
 
     /**
@@ -238,7 +254,7 @@ contract YieldManager is ReentrancyGuardTransient {
     }
 
     /**
-     * @notice DEFAULT_ADMIN_ROLE: Set the Concrete LP vault squared up from the buffer, and the buffer it keeps
+     * @notice DEFAULT_ADMIN_ROLE: Set the Concrete LP vault rebalanced from the buffer, and the buffer it keeps
      * @param lpVault_ LP vault holding this distributor's staking vault shares; zero turns squaring off
      * @param bufferBps_ sVUSD it keeps above what its shares need, in BPS of that need (about a week's gap); at most
      * `MAX_LP_VAULT_BUFFER_BPS`
@@ -260,24 +276,6 @@ contract YieldManager is ReentrancyGuardTransient {
      */
     function setMaxApr(uint256 maxAprBps_) external onlyRole(DEFAULT_ADMIN_ROLE) {
         _updateMaxApr(maxAprBps_);
-    }
-
-    /**
-     * @notice KEEPER_ROLE: Bring the LP vault's sVUSD above what its shares need back to its buffer target, staking
-     * from this contract's buffer or unstaking the surplus into it
-     * @dev A top-up is limited by the buffer. Reverts while Concrete's share price is unreadable, and on a claw-back
-     * while the spoke is in a loss (the vault refuses it).
-     * @return _toppedUp Pegged tokens staked to the LP vault
-     * @return _clawedBack Pegged tokens unstaked from the LP vault into the buffer
-     */
-    function squareLpVault()
-        external
-        nonReentrant
-        onlyRole(KEEPER_ROLE)
-        returns (uint256 _toppedUp, uint256 _clawedBack)
-    {
-        if (address(lpVault) == address(0)) revert LpVaultNotSet();
-        return _squareLpVault();
     }
 
     /**
@@ -349,20 +347,16 @@ contract YieldManager is ReentrancyGuardTransient {
     }
 
     /**
-     * @notice What `squareLpVault` moves now, in sVUSD: a top-up up to the buffer target, or the surplus above it
-     * @dev Both 0 while no LP vault is set. The top-up is not limited by the buffer here.
-     * @return _topUp sVUSD to stake to the LP vault
-     * @return _clawBack sVUSD to unstake from it
+     * @notice sVUSD `rebalanceLpVault` moves into the LP vault now, to bring its surplus to `lpVaultBufferBps` of what
+     * its shares require: positive tops it up (its deficit plus that target), negative releases the surplus above it
+     * @dev 0 while no LP vault is set. A top-up is not limited by the buffer here.
      */
-    function previewSquareLpVault() public view returns (uint256 _topUp, uint256 _clawBack) {
+    function previewRebalanceLpVault() public view returns (int256) {
         IConcreteLPVault _vault = lpVault;
-        if (address(_vault) == address(0)) return (0, 0);
+        if (address(_vault) == address(0)) return 0;
         uint256 _target = Math.mulDiv(_vault.requiredSVusd(), lpVaultBufferBps, MAX_BPS);
-        uint256 _short = _vault.deficitSVusd();
-        if (_short != 0) return (_short + _target, 0);
-        uint256 _extra = _vault.surplusSVusd();
-        if (_extra < _target) return (_target - _extra, 0);
-        return (0, _extra - _target);
+        // The vault is either short (deficit) or covered (surplus), never both
+        return _target.toInt256() + _vault.deficitSVusd().toInt256() - _vault.surplusSVusd().toInt256();
     }
 
     /// @notice Returns the treasury
@@ -423,25 +417,28 @@ contract YieldManager is ReentrancyGuardTransient {
         }
     }
 
-    /// @dev Stakes the LP vault's top-up from the buffer, or unstakes its surplus into it. No-op while unset.
-    function _squareLpVault() private returns (uint256 _toppedUp, uint256 _clawedBack) {
+    /// @dev Stakes the LP vault's top-up from the buffer, or releases its surplus into it. No-op while unset.
+    function _rebalanceLpVault() private returns (int256) {
         IConcreteLPVault _vault = lpVault;
-        if (address(_vault) == address(0)) return (0, 0);
-        (uint256 _topUp, uint256 _clawBack) = previewSquareLpVault();
-        if (_topUp != 0) {
+        if (address(_vault) == address(0)) return 0;
+        int256 _sVusdDelta = previewRebalanceLpVault();
+        if (_sVusdDelta > 0) {
             IERC4626 _sVusd = IERC4626(YIELD_DISTRIBUTOR.vault());
-            _toppedUp = Math.min(_sVusd.previewMint(_topUp), buffer());
-            if (_toppedUp == 0) return (0, 0);
+            uint256 _toppedUp = Math.min(_sVusd.previewMint(uint256(_sVusdDelta)), buffer());
+            if (_toppedUp == 0) return 0;
             PEGGED_TOKEN.forceApprove(address(_sVusd), _toppedUp);
             uint256 _sVusdOut = _sVusd.deposit(_toppedUp, address(_vault));
-            emit LpVaultToppedUp(_toppedUp, _sVusdOut);
-        } else if (_clawBack != 0) {
-            address _receiver = _vault.surplusReceiver();
-            if (_receiver != address(this)) revert LpVaultTreasuryMismatch(_receiver);
-            uint256 _sVusdIn;
-            (_sVusdIn, _clawedBack) = _vault.releaseSurplus(_clawBack);
-            emit LpVaultClawedBack(_sVusdIn, _clawedBack);
+            emit LpVaultRebalanced(_sVusdOut.toInt256(), _toppedUp.toInt256());
+            return _toppedUp.toInt256();
         }
+        if (_sVusdDelta < 0) {
+            address _receiver = _vault.surplusReceiver();
+            if (_receiver != address(this)) revert LpVaultSurplusReceiverMismatch(_receiver);
+            (uint256 _sVusdIn, uint256 _released) = _vault.releaseSurplus(uint256(-_sVusdDelta));
+            emit LpVaultRebalanced(-_sVusdIn.toInt256(), -_released.toInt256());
+            return -_released.toInt256();
+        }
+        return 0;
     }
 
     function _updateAbsoluteCap(uint256 absoluteCap_) private {

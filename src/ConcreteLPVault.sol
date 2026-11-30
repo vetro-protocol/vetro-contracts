@@ -25,9 +25,9 @@ import {ITreasury} from "./interfaces/ITreasury.sol";
  *
  * SHARE VALUE
  * @dev One share is one ctDefiUSDT. What the shares need grows at ctDefiUSDT's rate, the stake at sVUSD's drip rate,
- * which runs at the lowest source's rate. Vetro squares the gap from the YieldManager's buffer:
+ * which runs at the lowest source's rate. The YieldManager rebalances the gap from its buffer:
  * - ctDefiUSDT earned more: it stakes sVUSD to the vault (`deficitSVusd` is what is missing), keeping about a week's
- *   gap ahead so exits stay open between square-ups
+ *   gap ahead so exits stay open between rebalances
  * - sVUSD earned more: `releaseSurplus` unstakes the stake above what the shares require and sends the VUSD to the
  *   `surplusReceiver` (the YieldManager), which drips it again
  * Concrete LPs get exactly ctDefiUSDT's yield, never less, and the surplus goes back, so core stakers keep theirs.
