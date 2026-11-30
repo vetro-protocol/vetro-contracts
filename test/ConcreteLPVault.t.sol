@@ -277,12 +277,11 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         assertApproxEqAbs(vault.surplusSVusd(), 20e18, 1e12);
     }
 
-    /// @dev Concrete paused: the emergency cap uses the last share price read, so the buffer stays in the vault
-    function test_buffer_emergencyWhilePausedKeepsBuffer() public {
+    /// @dev The emergency exit stops at one ctDefiUSDT per share, so the buffer stays in the vault
+    function test_buffer_emergencyKeepsBuffer() public {
         _depositCt(lp1, 1_000e6);
         _stakeToVault(50e18);
-        vm.mockCallRevert(address(ct), abi.encodeWithSelector(ct.convertToAssets.selector), "paused");
-        assertEq(_emergencyWithdrawAll(lp1), 1_000e18, "1000 ct at the last price (1.0), not 1050");
+        assertEq(_emergencyWithdrawAll(lp1), 1_000e18, "1000 ct at 1.0, not 1050");
         assertEq(svusd.balanceOf(address(vault)), 50e18, "buffer left for Vetro");
     }
 
@@ -352,23 +351,32 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         assertApproxEqRel(svusd.previewRedeem(svusd.balanceOf(address(vault))), 40e18, 0.001e18, "extra left");
     }
 
-    function test_emergency_worksWhileSpokeShutDown() public {
+    /// @dev Shut down, Concrete handles its LPs' exit: the emergency exit waits too
+    function test_emergency_refusedWhileSpokeShutDown() public {
         _depositCt(lp1, 1_000e6);
         vm.prank(concrete);
         spoke.setShutdown(true);
         assertEq(vault.maxRedeem(lp1), 0);
-        assertEq(_emergencyWithdrawAll(lp1), 1_000e18);
+        vm.expectRevert(ConcreteLPVault.SpokeIsShutdown.selector);
+        vault.previewEmergencyWithdraw(1_000e6);
+        vm.prank(lp1);
+        vm.expectRevert(ConcreteLPVault.SpokeIsShutdown.selector);
+        vault.emergencyWithdraw(1_000e6, lp1, lp1);
     }
 
-    /// @dev Concrete paused: capped at the last share price read
-    function test_emergency_worksWhileConcretePaused() public {
+    /// @dev Concrete paused: no exit at a price that may be stale, the emergency exit waits for a live one
+    function test_emergency_refusedWhileConcretePaused() public {
         _depositCt(lp1, 1_000e6);
         vm.mockCallRevert(address(ct), abi.encodeWithSelector(ct.convertToAssets.selector), "paused");
         // The ERC-4626 views don't revert: they value the stake at the last price read
         assertEq(vault.totalAssets(), 1_000e6);
         assertEq(vault.previewRedeem(1_000e6), 1_000e6);
         assertEq(vault.maxRedeem(lp1), 0, "normal exits wait for a price");
-        assertEq(_emergencyWithdrawAll(lp1), 1_000e18);
+        vm.expectRevert(bytes("paused"));
+        vault.previewEmergencyWithdraw(1_000e6);
+        vm.prank(lp1);
+        vm.expectRevert(bytes("paused"));
+        vault.emergencyWithdraw(1_000e6, lp1, lp1);
     }
 
     function test_emergency_partialAndOnBehalf() public {
@@ -434,11 +442,17 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         }
 
         uint256 _shares = vault.balanceOf(lp_);
-        uint256 _previewEmergency = vault.previewEmergencyWithdraw(_shares);
-        if (_previewEmergency != 0) {
+        // Reverts where the call does (spoke shut down, price unreadable)
+        try vault.previewEmergencyWithdraw(_shares) returns (uint256 _previewEmergency) {
+            if (_previewEmergency != 0) {
+                vm.prank(lp_);
+                assertEq(vault.emergencyWithdraw(_shares, lp_, lp_), _previewEmergency, "previewEmergencyWithdraw");
+                vm.revertToState(_snap);
+            }
+        } catch {
             vm.prank(lp_);
-            assertEq(vault.emergencyWithdraw(_shares, lp_, lp_), _previewEmergency, "previewEmergencyWithdraw");
-            vm.revertToState(_snap);
+            vm.expectRevert();
+            vault.emergencyWithdraw(_shares, lp_, lp_);
         }
 
         uint256 _maxDeposit = vault.maxDeposit(lp_);
@@ -503,7 +517,8 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         assertEq(vault.maxWithdraw(lp1), 0);
         assertEq(vault.maxDeposit(lp1), 0);
         assertEq(vault.maxMint(lp1), 0);
-        assertEq(vault.previewEmergencyWithdraw(1_000e6), 1_000e18, "capped at the last price read");
+        vm.expectRevert(bytes("paused"));
+        vault.previewEmergencyWithdraw(1_000e6);
         _assertReadsMatch(lp1);
     }
 
