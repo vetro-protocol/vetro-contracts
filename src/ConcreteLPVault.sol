@@ -171,18 +171,10 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
     {
         if (shares_ == 0) revert AmountIsZero();
         if (receiver_ == address(0)) revert AddressIsZero();
-        ConcreteLPVaultStorage storage $ = _getStorage();
-        _checkNotSanctioned($, msg.sender);
-        if (owner_ != msg.sender) _checkNotSanctioned($, owner_);
-        if (receiver_ != msg.sender && receiver_ != owner_) _checkNotSanctioned($, receiver_);
-
         uint256 _sVusdIn;
-        (_sVusdIn, _assetsOut) = _emergencyQuote(shares_, $.spoke.sharePrice());
+        (_sVusdIn, _assetsOut) = _emergencyQuote(shares_, _getStorage().spoke.sharePrice());
         if (_assetsOut == 0) revert AmountIsZero();
-
-        if (msg.sender != owner_) _spendAllowance(owner_, msg.sender, shares_);
-        _burn(owner_, shares_);
-        _assetsOut = _unstakeAndRedeem($, _sVusdIn, _assetsOut, receiver_);
+        _assetsOut = _exit(msg.sender, receiver_, owner_, shares_, _sVusdIn, _assetsOut);
 
         emit EmergencyWithdrawn(msg.sender, receiver_, owner_, shares_, _sVusdIn, _assetsOut);
     }
@@ -207,7 +199,7 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
         address _receiver = $.surplusReceiver;
         if (_receiver == address(0)) revert AddressIsZero();
         if (totalSupply() != 0) _checkSpokeHealthy($);
-        _released = Math.min(_surplusSVusd(), max_);
+        _released = Math.min(surplusSVusd(), max_);
         if (_released != 0) {
             _vusdOut = $.sVusd.redeem(_released, _receiver, address(this));
             emit SurplusReleased(_receiver, _released, _vusdOut);
@@ -239,7 +231,7 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
     /// open). The least Vetro's top-up should stake here; Vetro adds a week's gap on top as its buffer.
     function deficitSVusd() external view returns (uint256) {
         uint256 _balance = _sVusdBalance();
-        uint256 _required = _requiredSVusd();
+        uint256 _required = requiredSVusd();
         return _required > _balance ? _required + ROUNDING_MARGIN - _balance : 0;
     }
 
@@ -251,11 +243,6 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
     /// @notice Whether a wallet may deposit and hold shares
     function isWhitelisted(address account_) external view returns (bool) {
         return _getStorage().whitelist.contains(account_);
-    }
-
-    /// @notice sVUSD all shares require to be paid one ctDefiUSDT each
-    function requiredSVusd() external view returns (uint256) {
-        return _requiredSVusd();
     }
 
     /// @notice The spoke this vault stakes and unstakes through
@@ -273,11 +260,6 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
         return _getStorage().surplusReceiver;
     }
 
-    /// @notice sVUSD above what the shares require, less a rounding margin while shares are out; 0 when short
-    function surplusSVusd() external view returns (uint256) {
-        return _surplusSVusd();
-    }
-
     /*/////////////////////////////////////////////////////////////
                         PUBLIC VIEW FUNCTIONS
     /////////////////////////////////////////////////////////////*/
@@ -287,6 +269,19 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
     /// price is unreadable.
     function previewEmergencyWithdraw(uint256 shares_) public view returns (uint256 _assetsOut) {
         (, _assetsOut) = _emergencyQuote(shares_, _getStorage().spoke.sharePrice());
+    }
+
+    /// @notice sVUSD all shares require to be paid one ctDefiUSDT each; reverts while Concrete's share price is
+    /// unreadable
+    function requiredSVusd() public view returns (uint256) {
+        return _assetsToSVusd(totalSupply(), _getStorage().spoke.sharePrice());
+    }
+
+    /// @notice sVUSD above what the shares require, less a rounding margin while shares are out; 0 when short
+    function surplusSVusd() public view returns (uint256) {
+        uint256 _balance = _sVusdBalance();
+        uint256 _required = totalSupply() == 0 ? 0 : requiredSVusd() + ROUNDING_MARGIN;
+        return _balance > _required ? _balance - _required : 0;
     }
 
     /*/////////////////////////////////////////////////////////////
@@ -320,13 +315,23 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
     /// @dev The owner's shares (one ctDefiUSDT each), capped by what the spoke can pay now. 0 for a sanctioned owner,
     /// while the vault is short or while the spoke can't pay (shut down, share price unreadable).
     function maxRedeem(address owner_) public view override returns (uint256) {
-        return _redeemableShares(owner_);
+        ConcreteLPVaultStorage storage $ = _getStorage();
+        if (_isSanctioned($, owner_)) return 0;
+        IConcreteSpoke _spoke = $.spoke;
+        if (_spoke.shutdown() || !_spoke.isWhitelisted(address(this))) return 0;
+        try _spoke.sharePrice() returns (uint256 _price) {
+            if (_price == 0 || !_isCoveredAt(_price)) return 0;
+            // One ctDefiUSDT per share
+            return Math.min(balanceOf(owner_), _spokePayableAt(_price));
+        } catch {
+            return 0;
+        }
     }
 
     /// @inheritdoc ERC4626Upgradeable
     /// @dev Same as `maxRedeem`: one ctDefiUSDT per share
     function maxWithdraw(address owner_) public view override returns (uint256) {
-        return _redeemableShares(owner_);
+        return maxRedeem(owner_);
     }
 
     /// @inheritdoc ERC4626Upgradeable
@@ -383,13 +388,13 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
         ConcreteLPVaultStorage storage $ = _getStorage();
         if (!$.whitelist.contains(caller_)) revert NotWhitelisted(caller_);
         _checkNotSanctioned($, caller_);
-        uint256 _price = $.spoke.sharePrice();
-
-        IERC20(asset()).safeTransferFrom(caller_, address(this), assets_);
         IConcreteSpoke _spoke = $.spoke;
-        IERC20(asset()).forceApprove(address(_spoke), assets_);
-        uint256 _sVusdIn = _spoke.mintAndStake(assets_, 0, address(this));
-        uint256 _backing = _sVusdToAssets(_sVusdIn, _price);
+        uint256 _price = _spoke.sharePrice();
+
+        IERC20 _asset = IERC20(asset());
+        _asset.safeTransferFrom(caller_, address(this), assets_);
+        _asset.forceApprove(address(_spoke), assets_);
+        uint256 _backing = _sVusdToAssets(_spoke.mintAndStake(assets_, 0, address(this)), _price);
         // One ctDefiUSDT per share
         if (_backing < shares_) revert SharesNotBacked(shares_, _backing);
         _mint(receiver_, shares_);
@@ -411,16 +416,8 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
         nonReentrant
     {
         if (assets_ == 0) revert AmountIsZero();
-        ConcreteLPVaultStorage storage $ = _getStorage();
-        _checkNotSanctioned($, caller_);
-        if (owner_ != caller_) _checkNotSanctioned($, owner_);
-        uint256 _sVusdOut = _assetsToSVusd(assets_, $.spoke.sharePrice());
-
-        if (caller_ != owner_) _spendAllowance(owner_, caller_, shares_);
-        _burn(owner_, shares_);
-
-        // Rounded in the payer's favour, never below assets_
-        _unstakeAndRedeem($, _sVusdOut, assets_, receiver_);
+        // The sVUSD is rounded in the payer's favour, so the spoke pays at least assets_
+        _exit(caller_, receiver_, owner_, shares_, _assetsToSVusd(assets_, _getStorage().spoke.sharePrice()), assets_);
 
         emit Withdraw(caller_, receiver_, owner_, assets_, shares_);
     }
@@ -446,7 +443,7 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
         IConcreteSpoke _spoke = $.spoke;
         if (_spoke.shutdown()) revert SpokeIsShutdown();
         uint256 _reserve = _spoke.reserve();
-        uint256 _supply = IGateway(_spoke.peggedToken().gateway()).spokeSupply(address(_spoke));
+        uint256 _supply = _spokeSupply(_spoke);
         if (_reserve < _supply) revert SpokeUndercollateralized(_reserve, _supply);
     }
 
@@ -471,6 +468,30 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
         _assetsOut = _sVusdToAssets(_sVusdIn, price_);
     }
 
+    /**
+     * @dev Burns `shares_` of `owner_` and unstakes `sVusd_` of the stake through the spoke, which pays the receiver
+     * at least `minAssetsOut_` ctDefiUSDT directly. Screens the caller and owner; the spoke screens the receiver.
+     */
+    function _exit(
+        address caller_,
+        address receiver_,
+        address owner_,
+        uint256 shares_,
+        uint256 sVusd_,
+        uint256 minAssetsOut_
+    ) private returns (uint256) {
+        ConcreteLPVaultStorage storage $ = _getStorage();
+        _checkNotSanctioned($, caller_);
+        if (owner_ != caller_) {
+            _checkNotSanctioned($, owner_);
+            _spendAllowance(owner_, caller_, shares_);
+        }
+        _burn(owner_, shares_);
+        IConcreteSpoke _spoke = $.spoke;
+        IERC20(address($.sVusd)).forceApprove(address(_spoke), sVusd_);
+        return _spoke.unstakeAndRedeem(sVusd_, minAssetsOut_, receiver_);
+    }
+
     /// @dev Whether the stake holds at least what all shares need at share price `price_`
     function _isCoveredAt(uint256 price_) private view returns (bool) {
         // One ctDefiUSDT per share
@@ -481,26 +502,6 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
         return _treasury($).isSanctioned(account_);
     }
 
-    /// @dev Shares `owner_` can exit now at one ctDefiUSDT each (see `maxRedeem`)
-    function _redeemableShares(address owner_) private view returns (uint256) {
-        ConcreteLPVaultStorage storage $ = _getStorage();
-        if (_isSanctioned($, owner_)) return 0;
-        IConcreteSpoke _spoke = $.spoke;
-        if (_spoke.shutdown() || !_spoke.isWhitelisted(address(this))) return 0;
-        try _spoke.sharePrice() returns (uint256 _price) {
-            if (_price == 0 || !_isCoveredAt(_price)) return 0;
-            // One ctDefiUSDT per share
-            return Math.min(balanceOf(owner_), _spokePayableAt(_price));
-        } catch {
-            return 0;
-        }
-    }
-
-    /// @dev sVUSD that buys back one ctDefiUSDT per share at Concrete's share price; reverts while it is unreadable
-    function _requiredSVusd() private view returns (uint256) {
-        return _assetsToSVusd(totalSupply(), _getStorage().spoke.sharePrice());
-    }
-
     /**
      * @dev ctDefiUSDT the spoke can pay at share price `price_`: against its supply (its burns never exceed it) and
      * within the ctDefiUSDT it holds (short of the supply after a loss)
@@ -508,16 +509,14 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
     function _spokePayableAt(uint256 price_) private view returns (uint256) {
         ConcreteLPVaultStorage storage $ = _getStorage();
         IConcreteSpoke _spoke = $.spoke;
-        uint256 _supply = IGateway(_spoke.peggedToken().gateway()).spokeSupply(address(_spoke));
+        uint256 _supply = _spokeSupply(_spoke);
         uint256 _held = IERC20(asset()).balanceOf(address(_spoke));
         return Math.min(_supply.mulDiv($.assetUnit, price_), _held);
     }
 
-    /// @dev sVUSD above what the shares require, less a rounding margin while shares are out; 0 when short
-    function _surplusSVusd() private view returns (uint256) {
-        uint256 _balance = _sVusdBalance();
-        uint256 _required = totalSupply() == 0 ? 0 : _requiredSVusd() + ROUNDING_MARGIN;
-        return _balance > _required ? _balance - _required : 0;
+    /// @dev VUSD the Gateway has minted against the spoke
+    function _spokeSupply(IConcreteSpoke spoke_) private view returns (uint256) {
+        return IGateway(spoke_.peggedToken().gateway()).spokeSupply(address(spoke_));
     }
 
     function _sVusdBalance() private view returns (uint256) {
@@ -530,19 +529,6 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
         if (sVusd_ == 0 || price_ == 0) return 0;
         ConcreteLPVaultStorage storage $ = _getStorage();
         return $.sVusd.previewRedeem(sVusd_).mulDiv($.assetUnit, price_);
-    }
-
-    /// @dev Unstakes `sVusd_` of the stake through the spoke, which screens the receiver and pays it the ctDefiUSDT
-    /// directly, at least `minAssetsOut_`
-    function _unstakeAndRedeem(
-        ConcreteLPVaultStorage storage $,
-        uint256 sVusd_,
-        uint256 minAssetsOut_,
-        address receiver_
-    ) private returns (uint256) {
-        IConcreteSpoke _spoke = $.spoke;
-        IERC20(address($.sVusd)).forceApprove(address(_spoke), sVusd_);
-        return _spoke.unstakeAndRedeem(sVusd_, minAssetsOut_, receiver_);
     }
 
     /// @dev The Treasury VUSD points to, read live so a Treasury swap brings its sanctions list
