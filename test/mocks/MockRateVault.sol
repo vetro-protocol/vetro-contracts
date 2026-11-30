@@ -5,7 +5,7 @@ import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
 /// @dev ERC4626-shaped share token (6 decimals) whose share rate the test sets, like ctDefiUSDT. Like ctDefiUSDT's hook
 /// manager, the test can install a pre-transfer hook on transfers between holders: block them, skim 1% of each, or
-/// call a target first.
+/// call a target first. Like ctDefiUSDT, pausing it leaves the share rate readable and transfers open.
 contract MockRateVault is ERC20 {
     enum Hook {
         None,
@@ -20,6 +20,7 @@ contract MockRateVault is ERC20 {
     address public immutable asset;
     /// @dev Underlying per share, 18 decimals
     uint256 public rateWad = 1e18;
+    bool public paused;
 
     Hook public hook;
     address public hookTarget;
@@ -36,6 +37,10 @@ contract MockRateVault is ERC20 {
 
     function setRate(uint256 rateWad_) external {
         rateWad = rateWad_;
+    }
+
+    function setPaused(bool paused_) external {
+        paused = paused_;
     }
 
     function setHook(Hook hook_, address target_, bytes calldata data_) external {
