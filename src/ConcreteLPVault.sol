@@ -13,6 +13,7 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
 import {EnumerableSet} from "@openzeppelin/contracts/utils/structs/EnumerableSet.sol";
 import {ConcreteSpoke} from "./ConcreteSpoke.sol";
+import {IConcreteLPVault} from "./interfaces/IConcreteLPVault.sol";
 import {IGateway} from "./interfaces/IGateway.sol";
 import {ITreasury} from "./interfaces/ITreasury.sol";
 
@@ -71,7 +72,7 @@ import {ITreasury} from "./interfaces/ITreasury.sol";
  * @dev `setWhitelisted` and `setVetroTreasury` (delayed) and `harvestExtraAssets` (Vetro or its keeper) are
  * `restricted`.
  */
-contract ConcreteLPVault is ERC4626Upgradeable, AccessManagedUpgradeable, ReentrancyGuardTransient {
+contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedUpgradeable, ReentrancyGuardTransient {
     using SafeERC20 for IERC20;
     using Math for uint256;
     using EnumerableSet for EnumerableSet.AddressSet;
@@ -250,6 +251,11 @@ contract ConcreteLPVault is ERC4626Upgradeable, AccessManagedUpgradeable, Reentr
     /// @notice Whether a wallet may deposit and hold shares
     function isWhitelisted(address account_) external view returns (bool) {
         return _getStorage().whitelist.contains(account_);
+    }
+
+    /// @notice sVUSD all shares need to be paid one ctDefiUSDT each
+    function neededSVusd() external view returns (uint256) {
+        return _sVusdNeeded();
     }
 
     /// @notice sVUSD the vault is short of what the shares need, plus a rounding margin. 0 when covered (exits

@@ -9,7 +9,7 @@ import {Treasury} from "src/Treasury.sol";
 import {YieldDistributor} from "src/YieldDistributor.sol";
 import {ConcreteSpokeBase} from "test/ConcreteSpoke.t.sol";
 
-contract ConcreteLPVaultTest is ConcreteSpokeBase {
+abstract contract ConcreteLPVaultBase is ConcreteSpokeBase {
     ConcreteLPVault vault;
     address vetroSafe = makeAddr("vetroSafe");
     uint64 constant VAULT_ROLE = 5;
@@ -92,7 +92,9 @@ contract ConcreteLPVaultTest is ConcreteSpokeBase {
         _distributor.distribute(amount_);
         _skip(_distributor.DEFAULT_YIELD_DURATION());
     }
+}
 
+contract ConcreteLPVaultTest is ConcreteLPVaultBase {
     /*/////////////////////////////////////////////////////////////
                             ENTRY
     /////////////////////////////////////////////////////////////*/
@@ -131,6 +133,11 @@ contract ConcreteLPVaultTest is ConcreteSpokeBase {
         assertEq(_redeemAllToCt(lp1), 100e6);
     }
 
+    function _emergencyWithdrawAll(address lp_) internal returns (uint256) {
+        uint256 _shares = vault.balanceOf(lp_);
+        vm.prank(lp_);
+        return vault.emergencyWithdraw(_shares, lp_, lp_);
+    }
     /*/////////////////////////////////////////////////////////////
                     CASE A: CT EARNS MORE -> TOP UP
     /////////////////////////////////////////////////////////////*/
@@ -299,12 +306,6 @@ contract ConcreteLPVaultTest is ConcreteSpokeBase {
     /*/////////////////////////////////////////////////////////////
                     EMERGENCY EXIT: PRO RATA SVUSD
     /////////////////////////////////////////////////////////////*/
-
-    function _emergencyWithdrawAll(address lp_) internal returns (uint256) {
-        uint256 _shares = vault.balanceOf(lp_);
-        vm.prank(lp_);
-        return vault.emergencyWithdraw(_shares, lp_, lp_);
-    }
 
     /// @dev While short, each LP leaves with its pro rata sVUSD and no top-up is pulled
     function test_emergency_proRataSVusdWhileShort() public {

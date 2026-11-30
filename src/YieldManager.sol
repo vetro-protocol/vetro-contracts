@@ -10,6 +10,7 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
 import {IPeggedToken} from "./interfaces/IPeggedToken.sol";
 import {ITreasury} from "./interfaces/ITreasury.sol";
+import {IConcreteLPVault} from "./interfaces/IConcreteLPVault.sol";
 import {IGateway} from "./interfaces/IGateway.sol";
 import {IYieldDistributor} from "./interfaces/IYieldDistributor.sol";
 
@@ -18,6 +19,14 @@ import {IYieldDistributor} from "./interfaces/IYieldDistributor.sol";
 /// it, capped by an admin-set APR and a weekly token amount.
 /// @dev Harvesting mints through the Gateway without moving collateral, so it keeps earning while the buffer waits.
 /// Needs UMM_ROLE (Treasury, checked by the Gateway) and DISTRIBUTOR_ROLE (YieldDistributor).
+///
+/// LP VAULT
+/// The drip runs at the lowest source's rate (the keeper sizes it), so the Concrete LP vault's sVUSD earns less than
+/// ctDefiUSDT whenever Concrete earns more. `squareLpVault` covers that from the buffer: it brings the vault's sVUSD
+/// above what its shares need back to `lpVaultBufferBps` of that need, about a week's gap kept ahead. Short of it,
+/// the buffer stakes the difference to the vault; above it, the surplus is unstaked back into the buffer (the vault's
+/// `vetroTreasury` must be this contract, with its `harvestExtraAssets` role). Weekly: harvest, square, distribute
+/// (`harvestSquareAndDistribute`), so the vault is topped up before the drip is sized.
 contract YieldManager is ReentrancyGuardTransient {
     using SafeERC20 for IERC20;
     using SafeERC20 for IPeggedToken;
@@ -35,6 +44,8 @@ contract YieldManager is ReentrancyGuardTransient {
     /// @notice Guards against a mistyped `maxAprBps`
     uint256 public constant MAX_APR_BPS = 5_000;
     uint256 public constant MAX_BPS = 10_000;
+    /// @notice Guards against a mistyped `lpVaultBufferBps`
+    uint256 public constant MAX_LP_VAULT_BUFFER_BPS = 1_000;
     /// @dev Window `absoluteCap` is expressed in, independent of the distributor's `yieldDuration`
     uint256 private constant CAP_WINDOW = 7 days;
     /// @dev YieldDistributor's `rewardRate` scale
@@ -50,6 +61,12 @@ contract YieldManager is ReentrancyGuardTransient {
     /// @notice Max pegged tokens dripped per 7 days, whatever `totalAssets` or `yieldDuration` do
     uint256 public absoluteCap;
 
+    /// @notice Concrete LP vault squared up from the buffer (zero when off)
+    IConcreteLPVault public lpVault;
+
+    /// @notice sVUSD the LP vault keeps above what its shares need, in BPS of that need
+    uint256 public lpVaultBufferBps;
+
     /// @notice Max staker APR in BPS (simple) on the staking vault's `totalAssets` the drip may run at
     uint256 public maxAprBps;
 
@@ -60,6 +77,9 @@ contract YieldManager is ReentrancyGuardTransient {
     event AbsoluteCapUpdated(uint256 previousCap, uint256 newCap);
     event Distributed(address indexed caller, uint256 amount, uint256 bufferLeft);
     event Harvested(address indexed source, uint256 amount);
+    event LpVaultClawedBack(uint256 sVusdIn, uint256 peggedTokenOut);
+    event LpVaultToppedUp(uint256 peggedTokenIn, uint256 sVusdOut);
+    event LpVaultUpdated(address indexed previousVault, address indexed newVault, uint256 bufferBps);
     event MaxAprUpdated(uint256 previousAprBps, uint256 newAprBps);
     event Swept(address indexed token, uint256 amount, address indexed receiver);
 
@@ -74,6 +94,10 @@ contract YieldManager is ReentrancyGuardTransient {
     error AssetMismatch();
     error DripExceedsCap(uint256 drip, uint256 cap);
     error LengthMismatch(uint256 sources, uint256 amounts);
+    error LpVaultBufferTooHigh(uint256 bufferBps, uint256 maxBufferBps);
+    error LpVaultNotSet();
+    error LpVaultStakingVaultMismatch();
+    error LpVaultTreasuryMismatch(address vetroTreasury);
     error MaxAprTooHigh(uint256 aprBps, uint256 maxAprBps);
 
     /*/////////////////////////////////////////////////////////////
@@ -179,11 +203,54 @@ contract YieldManager is ReentrancyGuardTransient {
     }
 
     /**
+     * @notice KEEPER_ROLE: `harvestBatch`, then `squareLpVault`, then one `distribute`
+     * @dev Squaring first funds the LP vault before the drip takes the buffer. Reverts where `squareLpVault` does
+     * (Concrete paused, a claw-back during a ctDefiUSDT loss): use `harvestAndDistribute` then.
+     * @param sources_ `address(0)` for the core, else registered spokes
+     * @param amounts_ Most to harvest from each source, matching `sources_`; `type(uint256).max` for all of it
+     * @param distributeAmount_ Max pegged tokens to send to the YieldDistributor, nonzero
+     * @return _minted Pegged tokens added to the buffer
+     * @return _toppedUp Pegged tokens staked to the LP vault
+     * @return _clawedBack Pegged tokens unstaked from the LP vault into the buffer
+     * @return _distributed Pegged tokens sent to the YieldDistributor
+     */
+    function harvestSquareAndDistribute(
+        address[] calldata sources_,
+        uint256[] calldata amounts_,
+        uint256 distributeAmount_
+    )
+        external
+        nonReentrant
+        onlyRole(KEEPER_ROLE)
+        returns (uint256 _minted, uint256 _toppedUp, uint256 _clawedBack, uint256 _distributed)
+    {
+        _minted = _harvestBatch(sources_, amounts_);
+        (_toppedUp, _clawedBack) = _squareLpVault();
+        _distributed = _distribute(distributeAmount_);
+    }
+
+    /**
      * @notice DEFAULT_ADMIN_ROLE: Update the max pegged tokens dripped per 7 days.
      * @param absoluteCap_ New cap, nonzero
      */
     function setAbsoluteCap(uint256 absoluteCap_) external onlyRole(DEFAULT_ADMIN_ROLE) {
         _updateAbsoluteCap(absoluteCap_);
+    }
+
+    /**
+     * @notice DEFAULT_ADMIN_ROLE: Set the Concrete LP vault squared up from the buffer, and the buffer it keeps
+     * @param lpVault_ LP vault holding this distributor's staking vault shares; zero turns squaring off
+     * @param bufferBps_ sVUSD it keeps above what its shares need, in BPS of that need (about a week's gap); at most
+     * `MAX_LP_VAULT_BUFFER_BPS`
+     */
+    function setLpVault(IConcreteLPVault lpVault_, uint256 bufferBps_) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (bufferBps_ > MAX_LP_VAULT_BUFFER_BPS) revert LpVaultBufferTooHigh(bufferBps_, MAX_LP_VAULT_BUFFER_BPS);
+        if (address(lpVault_) != address(0) && lpVault_.stakingVault() != YIELD_DISTRIBUTOR.vault()) {
+            revert LpVaultStakingVaultMismatch();
+        }
+        emit LpVaultUpdated(address(lpVault), address(lpVault_), bufferBps_);
+        lpVault = lpVault_;
+        lpVaultBufferBps = bufferBps_;
     }
 
     /**
@@ -193,6 +260,24 @@ contract YieldManager is ReentrancyGuardTransient {
      */
     function setMaxApr(uint256 maxAprBps_) external onlyRole(DEFAULT_ADMIN_ROLE) {
         _updateMaxApr(maxAprBps_);
+    }
+
+    /**
+     * @notice KEEPER_ROLE: Bring the LP vault's sVUSD above what its shares need back to its buffer target, staking
+     * from this contract's buffer or unstaking the surplus into it
+     * @dev A top-up is limited by the buffer. Reverts while Concrete's share price is unreadable, and on a claw-back
+     * while the spoke is in a loss (the vault refuses it).
+     * @return _toppedUp Pegged tokens staked to the LP vault
+     * @return _clawedBack Pegged tokens unstaked from the LP vault into the buffer
+     */
+    function squareLpVault()
+        external
+        nonReentrant
+        onlyRole(KEEPER_ROLE)
+        returns (uint256 _toppedUp, uint256 _clawedBack)
+    {
+        if (address(lpVault) == address(0)) revert LpVaultNotSet();
+        return _squareLpVault();
     }
 
     /**
@@ -263,6 +348,23 @@ contract YieldManager is ReentrancyGuardTransient {
         return _previewDistribute(_maxDripPerPeriod());
     }
 
+    /**
+     * @notice What `squareLpVault` moves now, in sVUSD: a top-up up to the buffer target, or the surplus above it
+     * @dev Both 0 while no LP vault is set. The top-up is not limited by the buffer here.
+     * @return _topUp sVUSD to stake to the LP vault
+     * @return _clawBack sVUSD to unstake from it
+     */
+    function previewSquareLpVault() public view returns (uint256 _topUp, uint256 _clawBack) {
+        IConcreteLPVault _vault = lpVault;
+        if (address(_vault) == address(0)) return (0, 0);
+        uint256 _target = Math.mulDiv(_vault.neededSVusd(), lpVaultBufferBps, MAX_BPS);
+        uint256 _short = _vault.shortfallSVusd();
+        if (_short != 0) return (_short + _target, 0);
+        uint256 _extra = _vault.extraSVusd();
+        if (_extra < _target) return (_target - _extra, 0);
+        return (0, _extra - _target);
+    }
+
     /// @notice Returns the treasury
     function treasury() public view returns (ITreasury) {
         return ITreasury(PEGGED_TOKEN.treasury());
@@ -318,6 +420,27 @@ contract YieldManager is ReentrancyGuardTransient {
         if (amounts_.length != _len) revert LengthMismatch(_len, amounts_.length);
         for (uint256 i; i < _len; ++i) {
             _minted += _harvest(sources_[i], amounts_[i]);
+        }
+    }
+
+    /// @dev Stakes the LP vault's top-up from the buffer, or unstakes its surplus into it. No-op while unset.
+    function _squareLpVault() private returns (uint256 _toppedUp, uint256 _clawedBack) {
+        IConcreteLPVault _vault = lpVault;
+        if (address(_vault) == address(0)) return (0, 0);
+        (uint256 _topUp, uint256 _clawBack) = previewSquareLpVault();
+        if (_topUp != 0) {
+            IERC4626 _sVusd = IERC4626(YIELD_DISTRIBUTOR.vault());
+            _toppedUp = Math.min(_sVusd.previewMint(_topUp), buffer());
+            if (_toppedUp == 0) return (0, 0);
+            PEGGED_TOKEN.forceApprove(address(_sVusd), _toppedUp);
+            uint256 _sVusdOut = _sVusd.deposit(_toppedUp, address(_vault));
+            emit LpVaultToppedUp(_toppedUp, _sVusdOut);
+        } else if (_clawBack != 0) {
+            address _vetroTreasury = _vault.vetroTreasury();
+            if (_vetroTreasury != address(this)) revert LpVaultTreasuryMismatch(_vetroTreasury);
+            uint256 _sVusdIn;
+            (_sVusdIn, _clawedBack) = _vault.harvestExtraAssets(_clawBack);
+            emit LpVaultClawedBack(_sVusdIn, _clawedBack);
         }
     }
 
