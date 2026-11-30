@@ -94,8 +94,8 @@ contract YieldManagerLPVaultTest is ConcreteLPVaultBase {
             (uint256 _aliceGot, int256 _lpVaultDelta) = _week(500, 900, 500);
             if (w > 0) {
                 // ~(9% - 5%) x 10M / 52 = 7,692 VUSD a week
-                assertGt(_lpVaultDelta, 0, "a top-up");
-                assertApproxEqRel(uint256(_lpVaultDelta), 7_692e18, 0.05e18, "the ct extra staked to the vault");
+                assertLt(_lpVaultDelta, 0, "a top-up");
+                assertApproxEqRel(uint256(-_lpVaultDelta), 7_692e18, 0.05e18, "the ct extra staked to the vault");
                 assertApproxEqRel(_aliceGot, CORE_TVL * 500 / 10_000 / 52, 0.02e18, "core stakers earn 5%");
             }
             assertEq(vault.deficitSVusd(), 0, "never short");
@@ -147,8 +147,8 @@ contract YieldManagerLPVaultTest is ConcreteLPVaultBase {
         for (uint256 w; w < 4; ++w) {
             (, int256 _lpVaultDelta) = _week(900, 500, 900);
             // Week 0 still tops up: the first 9% drip has not reached the vault yet
-            if (w > 0) assertLt(_lpVaultDelta, 0, "a release");
-            if (_lpVaultDelta < 0) _releasedTotal += uint256(-_lpVaultDelta);
+            if (w > 0) assertGt(_lpVaultDelta, 0, "a release");
+            if (_lpVaultDelta > 0) _releasedTotal += uint256(_lpVaultDelta);
             assertApproxEqRel(vault.surplusSVusd(), _bufferTarget(), 0.001e18, "back to the buffer target");
         }
         // ~(9% - 5%) x 10M / 52 = 7,692 a week; the first week drips at 9% over a week that started at 5%
@@ -164,17 +164,17 @@ contract YieldManagerLPVaultTest is ConcreteLPVaultBase {
         _stakeToVault(50_000e18);
         uint256 _bufferBefore = yieldManager.buffer();
         int256 _preview = yieldManager.previewRebalanceLpVault();
-        assertLt(_preview, 0);
-        assertApproxEqRel(uint256(-_preview), 50_000e18, 0.001e18);
+        assertGt(_preview, 0);
+        assertApproxEqRel(uint256(_preview), 50_000e18, 0.001e18);
 
         vm.prank(keeper);
         vm.recordLogs();
         int256 _delta = yieldManager.rebalanceLpVault();
-        assertLt(_delta, 0);
-        uint256 _released = uint256(-_delta);
+        assertGt(_delta, 0);
+        uint256 _released = uint256(_delta);
         (int256 _sVusdLogged, int256 _vusdLogged) = _rebalancedLog();
         assertEq(_vusdLogged, _delta, "event VUSD matches the return");
-        assertApproxEqRel(uint256(-_sVusdLogged), 50_000e18, 0.001e18, "sVUSD released");
+        assertApproxEqRel(uint256(_sVusdLogged), 50_000e18, 0.001e18, "sVUSD released");
         assertApproxEqRel(_released, 50_000e18, 0.001e18);
         assertEq(yieldManager.buffer(), _bufferBefore + _released);
         assertApproxEqRel(vault.surplusSVusd(), _bufferTarget(), 0.001e18);
@@ -196,16 +196,16 @@ contract YieldManagerLPVaultTest is ConcreteLPVaultBase {
         vm.prank(keeper);
         vm.recordLogs();
         _delta = yieldManager.rebalanceLpVault();
-        assertEq(_delta, 50_000e18, "all the buffer had");
+        assertEq(_delta, -50_000e18, "all the buffer had");
         (int256 _sVusdLogged, int256 _vusdLogged) = _rebalancedLog();
         assertEq(_vusdLogged, _delta, "event VUSD matches the return");
-        assertGt(_sVusdLogged, 0, "sVUSD minted to the vault");
+        assertLt(_sVusdLogged, 0, "sVUSD minted to the vault");
         assertGt(vault.deficitSVusd(), 0, "still short");
 
         _coreDeposit(address(yieldManager), 100_000e6);
         vm.prank(keeper);
         _delta = yieldManager.rebalanceLpVault();
-        assertGt(_delta, 0);
+        assertLt(_delta, 0);
         assertEq(vault.deficitSVusd(), 0);
     }
 
@@ -233,7 +233,7 @@ contract YieldManagerLPVaultTest is ConcreteLPVaultBase {
     function test_rebalance_spokeShutdownMovesNothing() public {
         ct.setRate(1.01e18);
         _harvestSpoke();
-        assertGt(yieldManager.previewRebalanceLpVault(), 0, "a top-up is due");
+        assertLt(yieldManager.previewRebalanceLpVault(), 0, "a top-up is due");
         vm.prank(concrete);
         spoke.setShutdown(true);
         assertEq(yieldManager.previewRebalanceLpVault(), 0);
