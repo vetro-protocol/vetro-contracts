@@ -77,6 +77,9 @@ interface IGateway {
     /// @return True if whitelisted
     function isInstantRedeemWhitelisted(address account_) external view returns (bool);
 
+    /// @notice Checks if a spoke is registered
+    function isSpoke(address spoke_) external view returns (bool);
+
     /// @notice Returns remaining AMO mint capacity
     function maxAmoMint() external view returns (uint256);
 

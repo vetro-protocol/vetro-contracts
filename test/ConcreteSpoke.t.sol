@@ -133,13 +133,14 @@ abstract contract ConcreteSpokeBase is Test {
         );
         _spoke = ConcreteSpoke(address(new ERC1967Proxy(address(new ConcreteSpoke()), _init)));
         // The AccessManager setup a deployment expects: the whitelist behind a delay, Concrete shuts down and force
-        // exits at once
+        // exits at once, and sweeps
         bytes4[] memory _whitelistSelectors = new bytes4[](1);
         _whitelistSelectors[0] = ConcreteSpoke.setWhitelisted.selector;
-        bytes4[] memory _concreteSelectors = new bytes4[](3);
+        bytes4[] memory _concreteSelectors = new bytes4[](4);
         _concreteSelectors[0] = ConcreteSpoke.setShutdown.selector;
         _concreteSelectors[1] = ConcreteSpoke.forceRedeem.selector;
         _concreteSelectors[2] = ConcreteSpoke.forceUnstakeAndRedeem.selector;
+        _concreteSelectors[3] = ConcreteSpoke.sweep.selector;
         vm.startPrank(admin);
         manager.setTargetFunctionRole(address(_spoke), _whitelistSelectors, WHITELIST_ROLE);
         manager.setTargetFunctionRole(address(_spoke), _concreteSelectors, CONCRETE_ROLE);
@@ -517,6 +518,56 @@ contract ConcreteSpokeTest is ConcreteSpokeBase {
     }
 
     /*/////////////////////////////////////////////////////////////
+                            SWEEP
+    /////////////////////////////////////////////////////////////*/
+
+    function test_sweep_otherTokenAnyTime() public {
+        _mint(lp1, 100e6);
+        deal(address(usdt), address(spoke), 5e6);
+
+        vm.prank(concrete);
+        spoke.sweep(address(usdt), stranger);
+
+        assertEq(usdt.balanceOf(stranger), 5e6);
+        assertEq(usdt.balanceOf(address(spoke)), 0);
+        assertEq(ct.balanceOf(address(spoke)), 100e6, "backing untouched");
+    }
+
+    /// @dev ctDefiUSDT backs the spoke's VUSD, so it stays until the Gateway no longer lists the spoke
+    function test_sweep_assetOnlyOnceRemoved() public {
+        _mint(lp1, 100e6);
+        ct.mint(address(spoke), 3e6); // shares above the spoke's supply
+        vm.prank(concrete);
+        vm.expectRevert(ConcreteSpoke.SpokeIsRegistered.selector);
+        spoke.sweep(address(ct), concrete);
+
+        _redeem(lp1, 100e18);
+        vm.prank(admin);
+        gateway.removeSpoke(address(spoke));
+        assertFalse(gateway.isSpoke(address(spoke)));
+
+        vm.prank(concrete);
+        spoke.sweep(address(ct), concrete);
+        assertEq(ct.balanceOf(concrete), 3e6);
+        assertEq(ct.balanceOf(address(spoke)), 0);
+    }
+
+    function test_sweep_revertIfReceiverZero() public {
+        vm.prank(concrete);
+        vm.expectRevert(ConcreteSpoke.AddressIsZero.selector);
+        spoke.sweep(address(usdt), address(0));
+    }
+
+    function test_sweep_heldByConcreteOnly() public {
+        vm.prank(vetro);
+        vm.expectRevert(abi.encodeWithSelector(IAccessManaged.AccessManagedUnauthorized.selector, vetro));
+        spoke.sweep(address(usdt), vetro);
+        vm.prank(admin);
+        vm.expectRevert(abi.encodeWithSelector(IAccessManaged.AccessManagedUnauthorized.selector, admin));
+        spoke.sweep(address(usdt), admin);
+    }
+
+    /*/////////////////////////////////////////////////////////////
                             FORCE EXIT
     /////////////////////////////////////////////////////////////*/
 
@@ -746,10 +797,12 @@ contract ConcreteSpokeTest is ConcreteSpokeBase {
         vm.prank(admin);
         vm.expectRevert(abi.encodeWithSelector(Gateway.SpokeSupplyNotZero.selector, address(spoke), 100e18));
         gateway.removeSpoke(address(spoke));
+        assertTrue(gateway.isSpoke(address(spoke)));
 
         _redeem(lp1, 100e18);
         vm.prank(admin);
         gateway.removeSpoke(address(spoke));
+        assertFalse(gateway.isSpoke(address(spoke)));
         assertEq(gateway.getSpokes().length, 0);
         assertEq(gateway.spokeMintLimit(address(spoke)), 0);
 

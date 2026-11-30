@@ -477,6 +477,8 @@ stopped through the AccessManager without a delay only when it is configured as 
 
 - `setWhitelisted`: a whitelist role with execution delay D (holder to be agreed with Concrete)
 - `setShutdown`, `forceRedeem` and `forceUnstakeAndRedeem`: a Concrete role, no delay
+- `sweep`: a Concrete role, delay at Concrete's choice. It sends any token other than ctDefiUSDT at any time, and
+  ctDefiUSDT only once the Gateway no longer lists the spoke (8.3)
 - Grant delay of at least D on the Concrete and whitelist roles
 - Target admin delay of at least D on the spoke
 - An execution delay on the AccessManager admin, so grants, revokes and role admin changes wait too
@@ -494,8 +496,8 @@ instant withdraw whitelist (7.2, sVUSD exit only).
    possible while it is shut down). A remainder worth less than one share unit cannot be redeemed on its own: reopen
    mints, have an LP mint, then redeem the whole supply in one call
 3. `Gateway.removeSpoke(spoke)`
-
-Shares left in the spoke after removal (rounding remainders and yield above its supply) have no way out.
+4. Concrete sweeps the shares left in the spoke (rounding remainders and yield above its supply) with
+   `ConcreteSpoke.sweep(ctDefiUSDT, receiver)`
 
 ---
 

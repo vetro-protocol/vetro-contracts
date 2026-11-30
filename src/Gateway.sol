@@ -641,6 +641,11 @@ contract Gateway is IGateway, Initializable, ReentrancyGuardTransient {
     }
 
     /// @inheritdoc IGateway
+    function isSpoke(address spoke_) external view returns (bool) {
+        return _getGatewayStorage().spokes.contains(spoke_);
+    }
+
+    /// @inheritdoc IGateway
     function spokeMintLimit(address spoke_) external view returns (uint256) {
         return _getGatewayStorage().spokeMintLimit[spoke_];
     }

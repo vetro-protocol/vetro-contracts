@@ -36,6 +36,7 @@ import {ITreasury} from "./interfaces/ITreasury.sol";
  * - `setWhitelisted`: behind a delay, so neither an addition nor a removal lands without warning.
  * - `setShutdown`, `forceRedeem` and `forceUnstakeAndRedeem`: Concrete, no delay. Shutdown stops mints, redeems and
  *   force exits.
+ * - `sweep`: Concrete. ctDefiUSDT only once the Gateway no longer lists the spoke.
  * Redeems cannot be stopped through the AccessManager without a delay only if its configuration says so: a grant
  * delay on Concrete's role, a target admin delay on this spoke and an execution delay on the AccessManager admin.
  * Outside the AccessManager, an upgrade of this spoke (ProxyAdmin), the VUSD blacklist and the Treasury's sanctions
@@ -84,6 +85,7 @@ contract ConcreteSpoke is ISpoke, AccessManagedUpgradeable, ReentrancyGuardTrans
     error MintableIsLessThanMinimum(uint256 peggedTokenOut, uint256 minPeggedTokenOut);
     error NotWhitelisted(address account);
     error RedeemableIsLessThanMinimum(uint256 amountOut, uint256 minAmountOut);
+    error SpokeIsRegistered();
     error SpokeIsShutdown();
     error StakedIsLessThanMinimum(uint256 sharesOut, uint256 minSharesOut);
 
@@ -98,6 +100,7 @@ contract ConcreteSpoke is ISpoke, AccessManagedUpgradeable, ReentrancyGuardTrans
     event Minted(address indexed caller, address indexed receiver, uint256 amountIn, uint256 peggedTokenOut);
     event Redeemed(address indexed account, address indexed receiver, uint256 peggedTokenIn, uint256 amountOut);
     event ShutdownUpdated(bool shutdown);
+    event Swept(address indexed token, address indexed receiver, uint256 amount);
     event WhitelistUpdated(address indexed account, bool status);
 
     /*/////////////////////////////////////////////////////////////
@@ -274,6 +277,19 @@ contract ConcreteSpoke is ISpoke, AccessManagedUpgradeable, ReentrancyGuardTrans
         if (status_) $.whitelist.add(account_);
         else $.whitelist.remove(account_);
         emit WhitelistUpdated(account_, status_);
+    }
+
+    /// @notice Restricted (Concrete): send this spoke's whole balance of a token to `receiver_`. ctDefiUSDT backs the
+    /// spoke's VUSD, so it can only be swept once the Gateway no longer lists the spoke.
+    function sweep(address token_, address receiver_) external restricted {
+        if (receiver_ == address(0)) revert AddressIsZero();
+        ConcreteSpokeStorage storage $ = _getStorage();
+        if (token_ == address($.asset) && IGateway($.peggedToken.gateway()).isSpoke(address(this))) {
+            revert SpokeIsRegistered();
+        }
+        uint256 _amount = IERC20(token_).balanceOf(address(this));
+        IERC20(token_).safeTransfer(receiver_, _amount);
+        emit Swept(token_, receiver_, _amount);
     }
 
     /*/////////////////////////////////////////////////////////////
