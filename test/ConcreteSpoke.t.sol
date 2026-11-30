@@ -1162,6 +1162,25 @@ contract ConcreteSpokeTest is ConcreteSpokeBase {
                             VIEWS
     /////////////////////////////////////////////////////////////*/
 
+    /// @dev Concrete paused ctDefiUSDT: its share price still reads, so mints wait and redeems stay open
+    function test_ctPaused_stopsMintsKeepsRedeems() public {
+        _mint(lp1, 100e6);
+        ct.setPaused(true);
+        assertEq(spoke.maxMint(), 0);
+        assertEq(spoke.maxRedeem(lp1), 100e18);
+
+        _fundAndApprove(lp1, 1e6);
+        vm.expectRevert(ConcreteSpoke.AssetIsPaused.selector);
+        spoke.mint(1e6, 0, lp1);
+        vm.expectRevert(ConcreteSpoke.AssetIsPaused.selector);
+        spoke.mintAndStake(1e6, 0, lp1);
+        vm.stopPrank();
+        assertEq(_redeem(lp1, 100e18), 100e6);
+
+        ct.setPaused(false);
+        assertGt(spoke.maxMint(), 0, "mints reopen with Concrete");
+    }
+
     function test_maxMint_roomAndBlocks() public {
         ct.setRate(1.05e18);
         vm.prank(admin);

@@ -296,9 +296,9 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
     /////////////////////////////////////////////////////////////*/
 
     /// @inheritdoc ERC4626Upgradeable
-    /// @dev 0 for a non-whitelisted or sanctioned receiver, while the spoke can't mint (shut down, in a loss, price
-    /// unreadable, past its limit) or doesn't whitelist this vault, while sVUSD refuses this vault, or while the vault
-    /// is short
+    /// @dev 0 for a non-whitelisted or sanctioned receiver, while the spoke can't mint (shut down, ctDefiUSDT paused,
+    /// in a loss, price unreadable, past its limit) or doesn't whitelist this vault, while sVUSD refuses this vault, or
+    /// while the vault is short
     function maxDeposit(address receiver_) public view override returns (uint256) {
         ConcreteLPVaultStorage storage $ = _getStorage();
         if (!$.whitelist.contains(receiver_) || _isSanctioned($, receiver_)) return 0;

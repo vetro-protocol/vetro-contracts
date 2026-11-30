@@ -364,8 +364,9 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         vault.emergencyWithdraw(1_000e6, lp1, lp1);
     }
 
-    /// @dev Concrete paused: no exit at a price that may be stale, the emergency exit waits for a live one
-    function test_emergency_refusedWhileConcretePaused() public {
+    /// @dev Concrete's share price unreadable: no exit at a price that may be stale, the emergency exit waits for a
+    /// live one
+    function test_emergency_refusedWhilePriceUnreadable() public {
         _depositCt(lp1, 1_000e6);
         vm.mockCallRevert(address(ct), abi.encodeWithSelector(ct.convertToAssets.selector), "paused");
         // The ERC-4626 views don't revert: they value the stake at the last price read
@@ -509,8 +510,8 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         _assertReadsMatch(lp1);
     }
 
-    /// @dev Concrete paused: the max functions return 0 instead of reverting
-    function test_reads_concretePausedMaxZero() public {
+    /// @dev Concrete's share price unreadable: the max functions return 0 instead of reverting
+    function test_reads_priceUnreadableMaxZero() public {
         _depositCt(lp1, 1_000e6);
         vm.mockCallRevert(address(ct), abi.encodeWithSelector(ct.convertToAssets.selector), "paused");
         assertEq(vault.maxRedeem(lp1), 0);
@@ -667,6 +668,23 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         assertEq(vault.maxMint(lp1), 0);
         vm.expectRevert(ConcreteLPVault.NotSupported.selector);
         vault.previewMint(1);
+    }
+
+    /// @dev Concrete paused ctDefiUSDT: deposits wait (the spoke refuses mints), exits stay open
+    function test_ctPaused_depositsWaitExitsOpen() public {
+        _depositCt(lp1, 1_000e6);
+        ct.setPaused(true);
+        assertEq(vault.maxDeposit(lp1), 0);
+        assertEq(vault.maxRedeem(lp1), 1_000e6);
+        _assertReadsMatch(lp1);
+
+        ct.mint(lp1, 1e6);
+        vm.startPrank(lp1);
+        ct.approve(address(vault), 1e6);
+        vm.expectRevert(abi.encodeWithSelector(ERC4626Upgradeable.ERC4626ExceededMaxDeposit.selector, lp1, 1e6, 0));
+        vault.deposit(1e6, lp1);
+        vm.stopPrank();
+        assertEq(_redeemAllToCt(lp1), 1_000e6);
     }
 
     function test_shutdown_blocksExits() public {

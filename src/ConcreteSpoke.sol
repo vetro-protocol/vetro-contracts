@@ -13,6 +13,7 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
 import {EnumerableSet} from "@openzeppelin/contracts/utils/structs/EnumerableSet.sol";
 import {IConcreteSpoke} from "./interfaces/IConcreteSpoke.sol";
+import {IConcreteVault} from "./interfaces/IConcreteVault.sol";
 import {IGateway} from "./interfaces/IGateway.sol";
 import {IPeggedToken} from "./interfaces/IPeggedToken.sol";
 import {ISpoke} from "./interfaces/ISpoke.sol";
@@ -26,6 +27,10 @@ import {ITreasury} from "./interfaces/ITreasury.sol";
  * PRICING
  * @dev 1:1 both ways: 1 VUSD is 1 USDT worth of ctDefiUSDT at Concrete's share price (`convertToAssets`), USDT counted
  * at par, for mints and redeems alike, and the reserve is valued the same way. No price feed is read.
+ *
+ * CONCRETE PAUSED
+ * @dev While Concrete has ctDefiUSDT paused its share price still reads, but it may be about to be corrected, so mints
+ * wait. Redeems stay open: they hand ctDefiUSDT back.
  *
  * SANCTIONS
  * @dev The Gateway screens the payer and receiver this spoke reports for every mint and burn, as on its core paths.
@@ -62,7 +67,7 @@ contract ConcreteSpoke is IConcreteSpoke, AccessManagedUpgradeable, ReentrancyGu
     /// @custom:storage-location erc7201:vetro.storage.concreteSpoke
     struct ConcreteSpokeStorage {
         IPeggedToken peggedToken;
-        IERC4626 asset;
+        IConcreteVault asset;
         IERC4626 stakingVault;
         address underlying;
         uint8 assetDecimals;
@@ -80,6 +85,7 @@ contract ConcreteSpoke is IConcreteSpoke, AccessManagedUpgradeable, ReentrancyGu
 
     error AddressIsZero();
     error AmountIsZero();
+    error AssetIsPaused();
     error FeeOnTransferToken(address token);
     error InvalidStakingVault(address stakingVault);
     error InvalidTokenDecimals(address token, uint8 decimals);
@@ -133,7 +139,7 @@ contract ConcreteSpoke is IConcreteSpoke, AccessManagedUpgradeable, ReentrancyGu
 
         ConcreteSpokeStorage storage $ = _getStorage();
         $.peggedToken = IPeggedToken(peggedToken_);
-        $.asset = IERC4626(asset_);
+        $.asset = IConcreteVault(asset_);
         $.stakingVault = IERC4626(stakingVault_);
         address _underlying = IERC4626(asset_).asset();
         $.underlying = _underlying;
@@ -314,11 +320,11 @@ contract ConcreteSpoke is IConcreteSpoke, AccessManagedUpgradeable, ReentrancyGu
 
     /**
      * @notice VUSD the spoke can still mint: the room under its Gateway mint limit, or 0 while the spoke is shut down,
-     * the share price is unreadable or the spoke is undercollateralized
+     * Concrete has ctDefiUSDT paused, the share price is unreadable or the spoke is undercollateralized
      */
     function maxMint() external view returns (uint256) {
         ConcreteSpokeStorage storage $ = _getStorage();
-        if ($.shutdown) return 0;
+        if ($.shutdown || $.asset.paused()) return 0;
         IGateway _gateway = IGateway($.peggedToken.gateway());
         uint256 _limit = _gateway.spokeMintLimit(address(this));
         uint256 _supply = _gateway.spokeSupply(address(this));
@@ -385,8 +391,8 @@ contract ConcreteSpoke is IConcreteSpoke, AccessManagedUpgradeable, ReentrancyGu
         return address(_getStorage().stakingVault);
     }
 
-    /// @notice VUSD minted for `amountIn_` ctDefiUSDT at the current share price; ignores limits, the shutdown and
-    /// the whitelist
+    /// @notice VUSD minted for `amountIn_` ctDefiUSDT at the current share price; ignores limits, the shutdown,
+    /// Concrete's pause and the whitelist
     function previewMint(uint256 amountIn_) public view returns (uint256) {
         return _toPeggedToken(_getStorage(), amountIn_, sharePrice());
     }
@@ -422,13 +428,14 @@ contract ConcreteSpoke is IConcreteSpoke, AccessManagedUpgradeable, ReentrancyGu
     }
 
     /// @dev Takes `amountIn_` shares from the caller and mints their VUSD worth to `mintTo_`. Both the caller and the
-    /// final receiver must be whitelisted.
+    /// final receiver must be whitelisted. Refused while Concrete has ctDefiUSDT paused.
     function _mint(ConcreteSpokeStorage storage $, uint256 amountIn_, address receiver_, address mintTo_)
         private
         returns (uint256 _peggedTokenOut)
     {
         if (amountIn_ == 0) revert AmountIsZero();
         if ($.shutdown) revert SpokeIsShutdown();
+        if ($.asset.paused()) revert AssetIsPaused();
         _checkWhitelisted($, msg.sender);
         _checkWhitelisted($, receiver_);
 

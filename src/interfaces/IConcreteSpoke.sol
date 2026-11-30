@@ -12,8 +12,8 @@ interface IConcreteSpoke is ISpoke {
     /// @notice Whether a wallet may mint and redeem
     function isWhitelisted(address account_) external view returns (bool);
 
-    /// @notice VUSD the spoke can still mint: 0 while it is shut down, its share price is unreadable or it is worth
-    /// less than its supply
+    /// @notice VUSD the spoke can still mint: 0 while it is shut down, Concrete has ctDefiUSDT paused, its share price
+    /// is unreadable or it is worth less than its supply
     function maxMint() external view returns (uint256);
 
     /// @notice Deposit ctDefiUSDT and receive sVUSD (whitelisted caller and receiver)
