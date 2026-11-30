@@ -174,7 +174,7 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
         if (shares_ == 0) revert AmountIsZero();
         if (receiver_ == address(0)) revert AddressIsZero();
         uint256 _sVusdIn;
-        (_sVusdIn, _assetsOut) = _emergencyQuote(shares_, _getStorage().spoke.sharePrice());
+        (_sVusdIn, _assetsOut) = _emergencyQuote(shares_);
         if (_assetsOut == 0) revert AmountIsZero();
         _assetsOut = _exit(msg.sender, receiver_, owner_, shares_, _sVusdIn, _assetsOut);
 
@@ -270,7 +270,7 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
     /// capped at one per share and at what the spoke can pay. Reverts where `emergencyWithdraw` does: while the spoke
     /// is shut down or doesn't whitelist this vault, or Concrete's share price is unreadable.
     function previewEmergencyWithdraw(uint256 shares_) public view returns (uint256 _assetsOut) {
-        (, _assetsOut) = _emergencyQuote(shares_, _getStorage().spoke.sharePrice());
+        (, _assetsOut) = _emergencyQuote(shares_);
     }
 
     /// @notice sVUSD all shares require to be paid one ctDefiUSDT each; reverts while Concrete's share price is
@@ -450,29 +450,26 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
     }
 
     /**
-     * @dev sVUSD `emergencyWithdraw` unstakes for `shares_` at share price `price_` and the ctDefiUSDT the spoke pays
-     * for it: their pro rata part of the stake, capped at one ctDefiUSDT per share and at what the spoke can pay (as
-     * `maxRedeem` is). Reverts while the spoke is shut down or doesn't whitelist this vault.
+     * @dev sVUSD `emergencyWithdraw` unstakes for `shares_` and the ctDefiUSDT the spoke pays for it: their pro rata
+     * part of the stake, capped at one ctDefiUSDT per share and at what the spoke can pay (as `maxRedeem` is).
+     * Reverts while the spoke is shut down or doesn't whitelist this vault, or Concrete's share price is unreadable.
      */
-    function _emergencyQuote(uint256 shares_, uint256 price_)
-        private
-        view
-        returns (uint256 _sVusdIn, uint256 _assetsOut)
-    {
+    function _emergencyQuote(uint256 shares_) private view returns (uint256 _sVusdIn, uint256 _assetsOut) {
         ConcreteLPVaultStorage storage $ = _getStorage();
         IConcreteSpoke _spoke = $.spoke;
         if (_spoke.shutdown()) revert SpokeIsShutdown();
         // The spoke's unstake needs this vault on its whitelist
         if (!_spoke.isWhitelisted(address(this))) revert NotWhitelisted(address(this));
+        uint256 _price = _spoke.sharePrice();
         uint256 _supply = totalSupply();
         if (_supply == 0) return (0, 0);
         // One ctDefiUSDT per share
-        _sVusdIn = Math.min(_sVusdBalance().mulDiv(shares_, _supply), _assetsToSVusd(shares_, price_));
-        uint256 _burnable = _spokeBurnableAt(price_);
+        _sVusdIn = Math.min(_sVusdBalance().mulDiv(shares_, _supply), _assetsToSVusd(shares_, _price));
+        uint256 _burnable = _spokeBurnableAt(_price);
         // Capped by what the spoke can burn and pay, rounded down so the redeem never asks for a wei more
         if ($.sVusd.previewRedeem(_sVusdIn) > _burnable) _sVusdIn = $.sVusd.previewDeposit(_burnable);
         // What the spoke pays for `_sVusdIn`, rounded down as it does
-        _assetsOut = _sVusdToAssets(_sVusdIn, price_);
+        _assetsOut = _sVusdToAssets(_sVusdIn, _price);
     }
 
     /**
