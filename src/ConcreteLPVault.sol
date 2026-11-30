@@ -54,8 +54,9 @@ import {ITreasury} from "./interfaces/ITreasury.sol";
  * `mint` is not supported (its max is 0): use `deposit`.
  *
  * SANCTIONS
- * @dev The spoke sees this vault as payer, so the vault screens the LP (caller, receiver, owner) against the
- * Treasury's list itself. The spoke screens the redeem receiver too.
+ * @dev The spoke sees this vault as payer, so the vault screens the LP against the Treasury's list itself: the
+ * caller, sender and receiver of every share move (deposits, transfers, exits), as sVUSD does. The spoke screens the
+ * redeem receiver.
  *
  * SETUP
  * @dev The vault must be on the spoke's whitelist; the spoke and this vault on sVUSD's instant withdraw whitelist
@@ -396,7 +397,6 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
         if (assets_ == 0 || shares_ == 0) revert AmountIsZero();
         ConcreteLPVaultStorage storage $ = _getStorage();
         if (!$.whitelist.contains(caller_)) revert NotWhitelisted(caller_);
-        _checkNotSanctioned($, caller_);
         IConcreteSpoke _spoke = $.spoke;
         uint256 _price = _spoke.sharePrice();
 
@@ -411,9 +411,15 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
         emit Deposit(caller_, receiver_, assets_, shares_);
     }
 
-    /// @dev Shares move only to whitelisted wallets; burns are always allowed so exits never depend on the whitelist
+    /// @dev Shares move only to whitelisted wallets; burns are always allowed so exits never depend on the whitelist.
+    /// Screens the caller, sender and receiver of every move against the sanctions list, as sVUSD does.
     function _update(address from_, address to_, uint256 value_) internal override {
-        if (to_ != address(0) && !_getStorage().whitelist.contains(to_)) revert NotWhitelisted(to_);
+        ConcreteLPVaultStorage storage $ = _getStorage();
+        if (to_ != address(0) && !$.whitelist.contains(to_)) revert NotWhitelisted(to_);
+        ITreasury _vusdTreasury = _treasury($);
+        _vusdTreasury.checkNotSanctioned(msg.sender);
+        if (from_ != address(0) && from_ != msg.sender) _vusdTreasury.checkNotSanctioned(from_);
+        if (to_ != address(0) && to_ != msg.sender && to_ != from_) _vusdTreasury.checkNotSanctioned(to_);
         super._update(from_, to_, value_);
     }
 
@@ -441,10 +447,6 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
         if (assets_ == 0) return 0;
         ConcreteLPVaultStorage storage $ = _getStorage();
         return $.sVusd.previewWithdraw(assets_.mulDiv(price_, $.assetUnit, Math.Rounding.Ceil));
-    }
-
-    function _checkNotSanctioned(ConcreteLPVaultStorage storage $, address account_) private view {
-        _treasury($).checkNotSanctioned(account_);
     }
 
     /// @dev Reverts while the spoke is shut down or worth less than its supply
@@ -492,8 +494,8 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
 
     /**
      * @dev Burns `shares_` of `owner_` and unstakes `sVusd_` of the stake through the spoke, which pays the receiver
-     * at least `minAssetsOut_` ctDefiUSDT directly. Screens the caller and owner; the Gateway screens the receiver on
-     * the spoke's burn.
+     * at least `minAssetsOut_` ctDefiUSDT directly. The burn screens the caller and owner; the Gateway screens the
+     * receiver on the spoke's burn.
      */
     function _exit(
         address caller_,
@@ -504,11 +506,7 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
         uint256 minAssetsOut_
     ) private returns (uint256) {
         ConcreteLPVaultStorage storage $ = _getStorage();
-        _checkNotSanctioned($, caller_);
-        if (owner_ != caller_) {
-            _checkNotSanctioned($, owner_);
-            _spendAllowance(owner_, caller_, shares_);
-        }
+        if (owner_ != caller_) _spendAllowance(owner_, caller_, shares_);
         _burn(owner_, shares_);
         IConcreteSpoke _spoke = $.spoke;
         IERC20(address($.sVusd)).forceApprove(address(_spoke), sVusd_);
