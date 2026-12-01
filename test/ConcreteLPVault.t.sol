@@ -346,6 +346,25 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         assertEq(_redeemAllToCt(lp1), 1_000e6);
     }
 
+    /// @dev Headroom is the stake above what the shares require plus the margin: the surplus while the spoke is
+    /// healthy, the surplus plus what covers the spoke's deficit after a loss, and 0 while short
+    function test_headroom_relatesToSurplusAndDeficit() public {
+        _depositCt(lp1, 1_000e6);
+        _stakeToVault(50e18);
+        assertEq(vault.headroomSVusd(), 50e18 - 1e12, "above the shares' 1,000, less the margin");
+        assertEq(vault.headroomSVusd(), vault.surplusSVusd());
+
+        ct.setRate(0.9e18);
+        uint256 _cover = svusd.previewWithdraw(gateway.spokeSupply(address(spoke)) - spoke.reserve());
+        assertEq(_cover, 100e18);
+        assertEq(vault.headroomSVusd(), 150e18 - 1e12, "above the shares' 900");
+        assertEq(vault.headroomSVusd(), vault.surplusSVusd() + _cover, "the deficit's cover counts as headroom");
+
+        ct.setRate(1.2e18); // ctDefiUSDT earned more than the stake holds
+        assertEq(vault.headroomSVusd(), 0);
+        assertGt(vault.deficitSVusd(), 0);
+    }
+
     /*/////////////////////////////////////////////////////////////
                 EMERGENCY EXIT: PRO RATA, PAID IN CTDEFIUSDT
     /////////////////////////////////////////////////////////////*/

@@ -223,6 +223,37 @@ contract YieldManagerLPVaultTest is ConcreteLPVaultBase {
         assertApproxEqAbs(svusd.balanceOf(address(vault)), _kept + _bufferTarget(), 1e12, "required, deficit, target");
     }
 
+    /// @dev A loss while the vault was short leaves its stake above what the shares now require but below that plus the
+    /// spoke's deficit: nothing moves, call after call, and the recovery is topped up in one go
+    function test_rebalance_lossWhileShortStakesNothingForSpokeDeficit() public {
+        vm.prank(admin);
+        yieldManager.sweep(address(vusd), admin);
+        ct.setRate(1.005e18);
+        _harvestSpoke();
+        assertGt(vault.deficitSVusd(), 0, "short, the buffer empty");
+        ct.setRate(0.995e18);
+        _coreDeposit(address(yieldManager), 200_000e6);
+
+        uint256 _stake = svusd.balanceOf(address(vault));
+        uint256 _spokeDeficit = gateway.spokeSupply(address(spoke)) - spoke.reserve();
+        assertGt(_stake, vault.requiredSVusd() + _bufferTarget(), "covered with the target");
+        assertLt(_stake, vault.requiredSVusd() + svusd.previewWithdraw(_spokeDeficit), "below the deficit's cover");
+        assertEq(yieldManager.previewRebalanceLpVault(), 0);
+        for (uint256 i; i < 2; i++) {
+            vm.prank(keeper);
+            assertEq(yieldManager.rebalanceLpVault(), 0, "no top-up for the spoke's deficit");
+        }
+        assertEq(svusd.balanceOf(address(vault)), _stake);
+        assertEq(vault.maxRedeem(lp1), LP_TVL / 2, "exits open");
+
+        ct.setRate(1.005e18);
+        assertLt(yieldManager.previewRebalanceLpVault(), 0, "the recovery needs a top-up");
+        vm.prank(keeper);
+        yieldManager.rebalanceLpVault();
+        assertEq(yieldManager.previewRebalanceLpVault(), 0, "one call");
+        assertEq(vault.maxRedeem(lp1), LP_TVL / 2);
+    }
+
     /// @dev While the spoke is shut down the vault's exits and release are closed: nothing moves either way, and the
     /// weekly batch still runs
     function test_rebalance_spokeShutdownMovesNothing() public {

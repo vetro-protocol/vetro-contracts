@@ -236,6 +236,14 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
         return _getStorage().whitelist.values();
     }
 
+    /// @notice sVUSD the stake holds above what the shares require, plus a rounding margin; 0 when short. Includes what
+    /// covers the spoke's deficit, which exits can use too.
+    function headroomSVusd() external view returns (uint256) {
+        uint256 _balance = _sVusdBalance();
+        uint256 _requiredWithMargin = requiredSVusd() + ROUNDING_MARGIN;
+        return _balance > _requiredWithMargin ? _balance - _requiredWithMargin : 0;
+    }
+
     /// @notice Whether a wallet may deposit and hold shares
     function isWhitelisted(address account_) external view returns (bool) {
         return _getStorage().whitelist.contains(account_);
