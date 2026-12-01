@@ -27,14 +27,17 @@ contract PassthroughVault is ERC4626 {
 
 /// @dev The feeds as the deploy scripts build them, priced in WBTC, on a Treasury and Gateway from this repo:
 ///      WBTC at a fixed 1.0, cbBTC = min(cbBTC/BTC derived / WBTC/BTC, Curve EMA cbBTC/WBTC) that reverts if the
-///      legs diverge more than 0.5%, hemiBTC = min(HEMIBTC/BTC exchange rate / WBTC/BTC, Curve EMA hemiBTC/WBTC)
-///      that reverts if the legs diverge more than 5%, all with a 90000 s stale period and 2% tolerance.
+///      EMA is more than 1.5% below the Chainlink leg, hemiBTC = min(HEMIBTC/BTC exchange rate / WBTC/BTC,
+///      Curve EMA hemiBTC/WBTC) that reverts if the EMA is more than 2.5% below the Chainlink leg, all with a
+///      90000 s stale period and 2% tolerance.
 contract WbtcPricedFeedsForkTest is Test {
     uint256 constant FORK_BLOCK = 26279532;
+    /// @dev The Chainlink cbBTC leg is 66.5 bps above the EMA here, a usual gap
+    uint256 constant RECENT_BLOCK = 26529334;
     uint256 constant STALE_PERIOD = 90000;
     uint256 constant REDEEM_FEE = 15; // bps
-    uint256 constant CBBTC_MAX_DEVIATION = 50; // bps
-    uint256 constant HEMIBTC_MAX_DEVIATION = 500; // bps
+    uint256 constant CBBTC_MAX_DEVIATION = 150; // bps
+    uint256 constant HEMIBTC_MAX_DEVIATION = 250; // bps
 
     ICurveStableSwapNG constant POOL = ICurveStableSwapNG(0x66039342C66760874047c36943B1e2d8300363BB);
     address constant WBTC = 0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599;
@@ -51,6 +54,7 @@ contract WbtcPricedFeedsForkTest is Test {
     // At FORK_BLOCK
     int256 constant CBBTC_EMA = 1.001603119651729182e18;
     int256 constant HEMIBTC_EMA = 1.000913829757465373e18;
+    uint256 constant CBBTC_UNDER_PAR_DUMP = 10e8;
 
     DerivedPriceFeedAdapter cbBtcChainlink;
     CurveStableSwapNGEmaFeedAdapter cbBtcEma;
@@ -65,19 +69,7 @@ contract WbtcPricedFeedsForkTest is Test {
 
     function setUp() public {
         vm.createSelectFork("ethereum", FORK_BLOCK);
-
-        cbBtcChainlink =
-            new DerivedPriceFeedAdapter(CBBTC_BTC_DERIVED_FEED, WBTC_BTC_FEED, 8, STALE_PERIOD, STALE_PERIOD);
-        cbBtcEma = new CurveStableSwapNGEmaFeedAdapter(POOL, cbBTC, 1, WBTC, 0, WBTC_UNIT_FEED);
-        cbBtcFeed = new MinPriceFeedAdapter(cbBtcChainlink, cbBtcEma, 18, CBBTC_MAX_DEVIATION);
-        hemiBtcChainlink =
-            new DerivedPriceFeedAdapter(HEMIBTC_BTC_RATE_FEED, WBTC_BTC_FEED, 18, STALE_PERIOD, STALE_PERIOD);
-        hemiBtcFeed = new MinPriceFeedAdapter(
-            hemiBtcChainlink,
-            new CurveStableSwapNGEmaFeedAdapter(POOL, HEMIBTC, 2, WBTC, 0, WBTC_UNIT_FEED),
-            18,
-            HEMIBTC_MAX_DEVIATION
-        );
+        _deployFeeds();
 
         vetBTC = new PeggedToken("Vetro BTC", "vetBTC", address(this));
         treasury = deployTreasury(address(vetBTC), address(this));
@@ -100,6 +92,21 @@ contract WbtcPricedFeedsForkTest is Test {
         _whitelist(WBTC, address(WBTC_UNIT_FEED));
         _whitelist(cbBTC, address(cbBtcFeed));
         _whitelist(HEMIBTC, address(hemiBtcFeed));
+    }
+
+    function _deployFeeds() private {
+        cbBtcChainlink =
+            new DerivedPriceFeedAdapter(CBBTC_BTC_DERIVED_FEED, WBTC_BTC_FEED, 8, STALE_PERIOD, STALE_PERIOD);
+        cbBtcEma = new CurveStableSwapNGEmaFeedAdapter(POOL, cbBTC, 1, WBTC, 0, WBTC_UNIT_FEED);
+        cbBtcFeed = new MinPriceFeedAdapter(cbBtcChainlink, cbBtcEma, 18, CBBTC_MAX_DEVIATION);
+        hemiBtcChainlink =
+            new DerivedPriceFeedAdapter(HEMIBTC_BTC_RATE_FEED, WBTC_BTC_FEED, 18, STALE_PERIOD, STALE_PERIOD);
+        hemiBtcFeed = new MinPriceFeedAdapter(
+            hemiBtcChainlink,
+            new CurveStableSwapNGEmaFeedAdapter(POOL, HEMIBTC, 2, WBTC, 0, WBTC_UNIT_FEED),
+            18,
+            HEMIBTC_MAX_DEVIATION
+        );
     }
 
     function _whitelist(address token_, address oracle_) private {
@@ -240,25 +247,53 @@ contract WbtcPricedFeedsForkTest is Test {
         gateway.previewDeposit(HEMIBTC, 1e8);
     }
 
-    /// @notice HVC-12: a Chainlink premium more than 0.5% over the EMA stops redeems
-    function test_cbBtc_chainlinkPremiumOverBoundRevertsRedeem() public {
-        _deposit(cbBTC, 3e8);
-
+    function _mockCbBtcChainlinkLeg(int256 price_) private {
         (uint80 _roundId,,, uint256 _updatedAt, uint80 _answeredInRound) = cbBtcChainlink.latestRoundData();
         vm.mockCall(
             address(cbBtcChainlink),
             abi.encodeWithSignature("latestRoundData()"),
-            abi.encode(_roundId, CBBTC_EMA * 101 / 100 / 1e10, _updatedAt, _updatedAt, _answeredInRound)
+            abi.encode(_roundId, price_ / 1e10, _updatedAt, _updatedAt, _answeredInRound)
         );
-        vm.expectRevert(MinPriceFeedAdapter.MaxDeviationExceeded.selector);
-        cbBtcFeed.latestRoundData();
-
-        vm.prank(alice);
-        vm.expectRevert(MinPriceFeedAdapter.MaxDeviationExceeded.selector);
-        gateway.redeem(cbBTC, 2e18, 0, alice);
     }
 
-    /// @notice A held cbBTC dump more than 0.5% below Chainlink stops the feed
+    /// @notice HVC-12: with the EMA below par, a Chainlink premium inside the bound still redeems at par,
+    ///         and a premium past the bound stops redeems
+    function test_cbBtc_chainlinkPremiumRedeemsAtParInsideBound() public {
+        _deposit(cbBTC, 3e8);
+        _dumpCbBtc(CBBTC_UNDER_PAR_DUMP);
+        vm.roll(block.number + 50);
+        vm.warp(block.timestamp + 600);
+        (int256 _ema,) = _answer(cbBtcEma);
+        assertLt(_ema, 1e18, "EMA is below par");
+
+        _mockCbBtcChainlinkLeg(_ema * 10_000 / int256(10_000 - CBBTC_MAX_DEVIATION));
+        (uint256 _price,) = treasury.getPrice(cbBTC);
+        assertEq(_price, uint256(_ema), "min picks the EMA");
+        vm.prank(alice);
+        assertEq(gateway.redeem(cbBTC, 1e18, 0, alice), 1e8 * (10_000 - REDEEM_FEE) / 10_000, "pays at par");
+
+        _mockCbBtcChainlinkLeg(_ema * 10_000 / int256(10_000 - CBBTC_MAX_DEVIATION - 1));
+        vm.expectRevert(MinPriceFeedAdapter.MaxDeviationExceeded.selector);
+        cbBtcFeed.latestRoundData();
+        vm.prank(alice);
+        vm.expectRevert(MinPriceFeedAdapter.MaxDeviationExceeded.selector);
+        gateway.redeem(cbBTC, 1e18, 0, alice);
+    }
+
+    /// @notice The production bounds do not trip at the usual gap between the legs
+    function test_feeds_liveAtRecentBlock() public {
+        vm.createSelectFork("ethereum", RECENT_BLOCK);
+        _deployFeeds();
+        (int256 _chainlinkLeg,) = _answer(cbBtcChainlink);
+        (int256 _ema,) = _answer(cbBtcEma);
+        assertGt(_chainlinkLeg * 1e10, _ema * 10_050 / 10_000, "gap is more than 50 bps");
+
+        (int256 _cbBtc,) = _answer(cbBtcFeed);
+        assertEq(_cbBtc, _ema);
+        _answer(hemiBtcFeed);
+    }
+
+    /// @notice A held cbBTC dump more than 1.5% below Chainlink stops the feed
     function test_cbBtc_heldDumpOverBoundReverts() public {
         _dumpCbBtc(50e8);
         vm.roll(block.number + 200);

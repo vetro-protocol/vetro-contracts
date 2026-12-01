@@ -216,30 +216,25 @@ contract MinPriceFeedAdapterTest is Test {
         _adapter.latestAnswer();
     }
 
-    function test_maxDeviation_feedAAtBound() public {
-        MinPriceFeedAdapter _adapter = new MinPriceFeedAdapter(feedA, feedB, 18, CBBTC_MAX_DEVIATION);
-        feedA.updatePrice(1.00495e18);
+    function test_maxDeviation_feedABelowFeedBHasNoBound() public {
+        MinPriceFeedAdapter _adapter = new MinPriceFeedAdapter(feedA, feedB, 18, 0);
+        feedA.updatePrice(0.5e18);
         feedB.updatePrice(1.01e18);
         (, int256 _answer,,,) = _adapter.latestRoundData();
-        assertEq(_answer, 1.00495e18);
+        assertEq(_answer, 0.5e18);
+        assertEq(_adapter.latestAnswer(), 0.5e18);
     }
 
-    function test_maxDeviation_revertIfFeedABelowBound() public {
-        MinPriceFeedAdapter _adapter = new MinPriceFeedAdapter(feedA, feedB, 18, CBBTC_MAX_DEVIATION);
-        feedA.updatePrice(1.00494e18);
-        feedB.updatePrice(1.01e18);
-        vm.expectRevert(MinPriceFeedAdapter.MaxDeviationExceeded.selector);
+    function test_maxDeviation_revertIfScaledPriceRoundsToZero() public {
+        MockChainlinkOracle _feed = new MockChainlinkOracle(1);
+        _feed.setDecimals(19);
+        MinPriceFeedAdapter _adapter = new MinPriceFeedAdapter(feedA, _feed, 18, CBBTC_MAX_DEVIATION);
+        vm.expectRevert(MinPriceFeedAdapter.InvalidPrice.selector);
         _adapter.latestRoundData();
-        vm.expectRevert(MinPriceFeedAdapter.MaxDeviationExceeded.selector);
-        _adapter.latestAnswer();
     }
 
-    function test_maxDeviation_zeroRevertsUnlessFeedsAreEqual() public {
+    function test_maxDeviation_zeroRevertsIfFeedBIsLower() public {
         MinPriceFeedAdapter _adapter = new MinPriceFeedAdapter(feedA, feedB, 18, 0);
-        vm.expectRevert(MinPriceFeedAdapter.MaxDeviationExceeded.selector);
-        _adapter.latestRoundData();
-
-        feedB.updatePrice(1.000001e18);
         vm.expectRevert(MinPriceFeedAdapter.MaxDeviationExceeded.selector);
         _adapter.latestRoundData();
 
@@ -269,13 +264,12 @@ contract MinPriceFeedAdapterTest is Test {
         feedA.updatePrice(priceA_);
         feedB.updatePrice(priceB_);
 
-        (int256 _high, int256 _low) = priceA_ > priceB_ ? (priceA_, priceB_) : (priceB_, priceA_);
-        if ((_high - _low) * int256(NO_BOUND) > _high * int256(maxDeviation_)) {
+        if (priceA_ > priceB_ && (priceA_ - priceB_) * int256(NO_BOUND) > priceA_ * int256(maxDeviation_)) {
             vm.expectRevert(MinPriceFeedAdapter.MaxDeviationExceeded.selector);
             _adapter.latestRoundData();
         } else {
             (, int256 _answer,,,) = _adapter.latestRoundData();
-            assertEq(_answer, _low);
+            assertEq(_answer, priceA_ < priceB_ ? priceA_ : priceB_);
         }
     }
 
