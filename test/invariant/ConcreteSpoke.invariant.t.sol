@@ -353,7 +353,7 @@ contract ConcreteSpokeHandler is Test {
     /// @dev Concrete paused or stale: the share rate reverts until unpaused
     function pauseRate(uint256 spokeSeed_) external {
         uint256 _i = spokeSeed_ % SPOKE_COUNT;
-        vm.mockCallRevert(address(cts[_i]), abi.encodeWithSelector(MockRateVault.convertToAssets.selector), "paused");
+        vm.mockCallRevert(address(cts[_i]), abi.encodeWithSelector(MockRateVault.previewRedeem.selector), "paused");
         paused[_i] = true;
         ghost_rateReverts++;
     }

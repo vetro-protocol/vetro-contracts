@@ -423,7 +423,7 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
     /// @dev Concrete's share price unreadable: nothing is valued or paid until it is readable again
     function test_emergency_refusedWhilePriceUnreadable() public {
         _depositCt(lp1, 1_000e6);
-        vm.mockCallRevert(address(ct), abi.encodeWithSelector(ct.convertToAssets.selector), "paused");
+        vm.mockCallRevert(address(ct), abi.encodeWithSelector(ct.previewRedeem.selector), "paused");
         vm.expectRevert(bytes("paused"));
         vault.totalAssets();
         vm.expectRevert(bytes("paused"));
@@ -602,7 +602,7 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
     /// @dev Concrete's share price unreadable: the max functions return 0 instead of reverting
     function test_reads_priceUnreadableMaxZero() public {
         _depositCt(lp1, 1_000e6);
-        vm.mockCallRevert(address(ct), abi.encodeWithSelector(ct.convertToAssets.selector), "paused");
+        vm.mockCallRevert(address(ct), abi.encodeWithSelector(ct.previewRedeem.selector), "paused");
         assertEq(vault.maxRedeem(lp1), 0);
         assertEq(vault.maxWithdraw(lp1), 0);
         assertEq(vault.maxDeposit(lp1), 0);

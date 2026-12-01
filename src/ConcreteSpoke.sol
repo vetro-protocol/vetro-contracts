@@ -25,7 +25,7 @@ import {ITreasury} from "./interfaces/ITreasury.sol";
  * here and back only the VUSD minted through this spoke; the Gateway caps that supply and mints and burns it.
  *
  * PRICING
- * @dev 1:1 both ways: 1 VUSD is 1 USDT worth of ctDefiUSDT at Concrete's share price (`convertToAssets`), USDT counted
+ * @dev 1:1 both ways: 1 VUSD is 1 USDT worth of ctDefiUSDT at Concrete's share price (`previewRedeem`), USDT counted
  * at par, for mints and redeems alike, and the reserve is valued the same way. No price feed is read.
  *
  * CONCRETE PAUSED
@@ -405,9 +405,11 @@ contract ConcreteSpoke is IConcreteSpoke, AccessManagedUpgradeable, ReentrancyGu
 
     /// @notice VUSD per whole share (18 decimals), USDT counted at par. Reverts while Concrete's accounting is paused
     /// or stale.
+    /// @dev `previewRedeem`, not `convertToAssets`: it counts the fee shares Concrete has yet to mint, so a harvest
+    /// never takes yield that Concrete's next fee accrual hands to its fee recipient.
     function sharePrice() public view returns (uint256) {
         ConcreteSpokeStorage storage $ = _getStorage();
-        uint256 _assets = $.asset.convertToAssets(10 ** $.assetDecimals);
+        uint256 _assets = $.asset.previewRedeem(10 ** $.assetDecimals);
         return _assets * 10 ** (PEGGED_TOKEN_DECIMALS - $.underlyingDecimals);
     }
 

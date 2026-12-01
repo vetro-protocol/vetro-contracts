@@ -5,7 +5,8 @@ import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
 /// @dev ERC4626-shaped share token (6 decimals) whose share rate the test sets, like ctDefiUSDT. Like ctDefiUSDT's hook
 /// manager, the test can install a pre-transfer hook on transfers between holders: block them, skim 1% of each, or
-/// call a target first. Like ctDefiUSDT, pausing it leaves the share rate readable and transfers open.
+/// call a target first. Like ctDefiUSDT, pausing it leaves the share rate readable and transfers open. Like
+/// ctDefiUSDT with fees on, `previewRedeem` can sit below `convertToAssets` until the pending fee shares are minted.
 contract MockRateVault is ERC20 {
     enum Hook {
         None,
@@ -20,6 +21,8 @@ contract MockRateVault is ERC20 {
     address public immutable asset;
     /// @dev Underlying per share, 18 decimals
     uint256 public rateWad = 1e18;
+    /// @dev Underlying per share owed to Concrete's fee recipient and not yet minted as fee shares, 18 decimals
+    uint256 public pendingFeeWad;
     bool public paused;
 
     Hook public hook;
@@ -39,6 +42,16 @@ contract MockRateVault is ERC20 {
         rateWad = rateWad_;
     }
 
+    function setPendingFee(uint256 pendingFeeWad_) external {
+        pendingFeeWad = pendingFeeWad_;
+    }
+
+    /// @dev Concrete mints the pending fee shares: every share is worth what `previewRedeem` already showed
+    function accrueFees() external {
+        rateWad -= pendingFeeWad;
+        pendingFeeWad = 0;
+    }
+
     function setPaused(bool paused_) external {
         paused = paused_;
     }
@@ -56,6 +69,10 @@ contract MockRateVault is ERC20 {
 
     function convertToAssets(uint256 shares_) external view returns (uint256) {
         return shares_ * rateWad / 1e18;
+    }
+
+    function previewRedeem(uint256 shares_) external view returns (uint256) {
+        return shares_ * (rateWad - pendingFeeWad) / 1e18;
     }
 
     function convertToShares(uint256 assets_) external view returns (uint256) {
