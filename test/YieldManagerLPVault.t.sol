@@ -245,6 +245,66 @@ contract YieldManagerLPVaultTest is ConcreteLPVaultBase {
         assertEq(_lpVaultDelta, 0);
     }
 
+    /// @dev Once every LP has left, the vault's stake is released even while the spoke is shut down
+    function test_rebalance_emptyVaultReleasedWhileShutDown() public {
+        _stakeToVault(50_000e18);
+        _redeemAllToCt(lp1);
+        _redeemAllToCt(lp2);
+        uint256 _stake = svusd.balanceOf(address(vault));
+        assertEq(_stake, 50_000e18, "Vetro's buffer");
+
+        vm.prank(concrete);
+        spoke.setShutdown(true);
+        assertEq(yieldManager.previewRebalanceLpVault(), int256(_stake));
+        uint256 _bufferBefore = yieldManager.buffer();
+        uint256 _vusd = svusd.previewRedeem(_stake);
+        vm.prank(keeper);
+        assertEq(yieldManager.rebalanceLpVault(), int256(_vusd));
+        assertEq(svusd.balanceOf(address(vault)), 0);
+        assertEq(yieldManager.buffer(), _bufferBefore + _vusd);
+    }
+
+    /// @dev After a Concrete loss the empty vault keeps the sVUSD covering the spoke's deficit (it backs nothing) and
+    /// releases only the rest, shut down or not
+    function test_rebalance_emptyVaultAfterLossKeepsSpokeDeficit() public {
+        _stakeToVault(50_000e18);
+        ct.setRate(0.99e18);
+        _redeemAllToCt(lp1);
+        _redeemAllToCt(lp2);
+        uint256 _spokeDeficit = gateway.spokeSupply(address(spoke)) - spoke.reserve();
+        assertEq(_spokeDeficit, 100_000e18, "1% of 10M minted, no ct left");
+        uint256 _kept = svusd.previewWithdraw(_spokeDeficit);
+        uint256 _stake = svusd.balanceOf(address(vault));
+        assertEq(_stake, 150_000e18, "the deficit plus Vetro's buffer");
+        int256 _preview = yieldManager.previewRebalanceLpVault();
+        assertEq(_preview, int256(_stake - _kept));
+
+        vm.prank(concrete);
+        spoke.setShutdown(true);
+        assertEq(yieldManager.previewRebalanceLpVault(), _preview);
+        uint256 _vusd = svusd.previewRedeem(_stake - _kept);
+        vm.prank(keeper);
+        assertEq(yieldManager.rebalanceLpVault(), int256(_vusd));
+        assertEq(svusd.balanceOf(address(vault)), _kept, "the deficit stays");
+    }
+
+    /// @dev Without a price the deficit is unknown, so an empty vault releases nothing until it reads again
+    function test_rebalance_emptyVaultRevertsWhilePriceUnreadable() public {
+        _stakeToVault(50_000e18);
+        _redeemAllToCt(lp1);
+        _redeemAllToCt(lp2);
+        vm.mockCallRevert(address(ct), abi.encodeWithSelector(ct.previewRedeem.selector), "paused");
+        vm.expectRevert("paused");
+        yieldManager.previewRebalanceLpVault();
+        vm.prank(keeper);
+        vm.expectRevert("paused");
+        yieldManager.rebalanceLpVault();
+
+        vm.clearMockedCalls();
+        vm.prank(keeper);
+        assertGt(yieldManager.rebalanceLpVault(), 0);
+    }
+
     function test_rebalance_unsetIsNoOpInBatchAndRevertsAlone() public {
         vm.prank(admin);
         yieldManager.setLpVault(IConcreteLPVault(address(0)), 0);
