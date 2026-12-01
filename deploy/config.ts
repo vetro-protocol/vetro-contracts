@@ -171,10 +171,13 @@ export const YieldManagerConfig = {
 // by `accessManager` (whitelist behind a delay, shutdown and sweep for Concrete); the
 // script skips until it is set. The Gateway admin sets `mintLimit`; 0 leaves the Gateway's as it is, and a new spoke
 // takes no mints until one is set.
+// `lpVault` is the Concrete LP vault over the spoke, permissioned by the spoke's AccessManager. `bufferBps` is the sVUSD
+// the YieldManager keeps in it above what its shares need, in BPS of that need: about a week's gap (4% / 52 = 7.7 bps).
 export const SpokeConfig = {
   ctDefiUSDT: {
     accessManager: '',
     mintLimit: parseEther('0'),
+    lpVault: {name: 'Concrete sVUSD', symbol: 'CsVUSD', bufferBps: 10},
   },
 }
 
@@ -194,6 +197,7 @@ export const ContractAliases = {
   DerivedPriceFeedAdapter: 'DerivedPriceFeedAdapter',
   SanctionsList: 'SanctionsList',
   ConcreteSpoke: 'ConcreteSpoke',
+  ConcreteLPVault: 'ConcreteLPVault',
 
   // vetBTC ecosystem
   VetBTC: 'VetBTC',
@@ -242,6 +246,10 @@ export const UpgradableContracts: {[key: string]: ContractConfig} = {
   ConcreteSpoke: {
     alias: ContractAliases.ConcreteSpoke,
     contract: 'ConcreteSpoke',
+  },
+  ConcreteLPVault: {
+    alias: ContractAliases.ConcreteLPVault,
+    contract: 'ConcreteLPVault',
   },
 
   // vetBTC ecosystem
