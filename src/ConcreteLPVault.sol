@@ -194,6 +194,7 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
      * @notice Restricted (Concrete): redeem an LP's shares, paid to the LP's own wallet
      * @dev Burns without an allowance. Open and capped where `redeem` is (`maxRedeem`), at one ctDefiUSDT per share,
      * so it is closed while the vault is short: Concrete can't force a haircut on an LP. The LP needs no whitelist.
+     * The `Withdraw` event names the LP as caller (no allowance is spent); `ForceRedeemed` names Concrete as the caller.
      * @param account_ LP to exit
      * @param shares_ Shares to burn from the LP
      * @param minAssetsOut_ Minimum ctDefiUSDT to pay
