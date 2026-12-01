@@ -494,9 +494,11 @@ The spoke's `restricted` functions are permissioned in its AccessManager, deploy
 stopped through the AccessManager without a delay only when it is configured as below. With D the whitelist delay:
 
 - `setWhitelisted`: a whitelist role with execution delay D (holder to be agreed with Concrete)
-- `setShutdown`, `forceRedeem` and `forceUnstakeAndRedeem`: a Concrete role, no delay
+- `setShutdown`: a Concrete role, no delay
 - `sweep`: a Concrete role, delay at Concrete's choice. It sends any token other than ctDefiUSDT at any time, and
   ctDefiUSDT only once the Gateway no longer lists the spoke (8.3)
+- `ConcreteLPVault.forceRedeem`: a Concrete role, no delay. It redeems an LP's vault shares to the LP's own wallet, at
+  one ctDefiUSDT per share and only while a normal redeem is open
 - Grant delay of at least D on the Concrete and whitelist roles
 - Target admin delay of at least D on the spoke
 - An execution delay on the AccessManager admin, so grants, revokes and role admin changes wait too

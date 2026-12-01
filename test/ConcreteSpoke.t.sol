@@ -51,7 +51,7 @@ abstract contract ConcreteSpokeBase is Test {
 
     address admin = makeAddr("admin"); // Vetro Safe: Treasury and Gateway admin, AccessManager admin
     address vetro = makeAddr("vetro"); // whitelist (delayed)
-    address concrete = makeAddr("concrete"); // shutdown and force exit
+    address concrete = makeAddr("concrete"); // shutdown and sweep
     address keeper = makeAddr("keeper");
     address umm = makeAddr("umm");
     address alice = makeAddr("alice"); // core holder
@@ -132,15 +132,13 @@ abstract contract ConcreteSpokeBase is Test {
             ConcreteSpoke.initialize, (address(manager), address(vusd), address(asset_), address(svusd))
         );
         _spoke = ConcreteSpoke(address(new ERC1967Proxy(address(new ConcreteSpoke()), _init)));
-        // The AccessManager setup a deployment expects: the whitelist behind a delay, Concrete shuts down and force
-        // exits at once, and sweeps
+        // The AccessManager setup a deployment expects: the whitelist behind a delay, Concrete shuts down at once and
+        // sweeps
         bytes4[] memory _whitelistSelectors = new bytes4[](1);
         _whitelistSelectors[0] = ConcreteSpoke.setWhitelisted.selector;
-        bytes4[] memory _concreteSelectors = new bytes4[](4);
+        bytes4[] memory _concreteSelectors = new bytes4[](2);
         _concreteSelectors[0] = ConcreteSpoke.setShutdown.selector;
-        _concreteSelectors[1] = ConcreteSpoke.forceRedeem.selector;
-        _concreteSelectors[2] = ConcreteSpoke.forceUnstakeAndRedeem.selector;
-        _concreteSelectors[3] = ConcreteSpoke.sweep.selector;
+        _concreteSelectors[1] = ConcreteSpoke.sweep.selector;
         vm.startPrank(admin);
         manager.setTargetFunctionRole(address(_spoke), _whitelistSelectors, WHITELIST_ROLE);
         manager.setTargetFunctionRole(address(_spoke), _concreteSelectors, CONCRETE_ROLE);
@@ -508,9 +506,6 @@ contract ConcreteSpokeTest is ConcreteSpokeBase {
         vm.expectRevert(ConcreteSpoke.SpokeIsShutdown.selector);
         spoke.redeem(10e18, 0, lp1);
         vm.stopPrank();
-        vm.prank(concrete);
-        vm.expectRevert(ConcreteSpoke.SpokeIsShutdown.selector);
-        spoke.forceRedeem(lp1, 10e18, 0);
 
         vm.prank(concrete);
         spoke.setShutdown(false);
@@ -575,90 +570,6 @@ contract ConcreteSpokeTest is ConcreteSpokeBase {
         vm.prank(admin);
         vm.expectRevert(abi.encodeWithSelector(IAccessManaged.AccessManagedUnauthorized.selector, admin));
         spoke.sweep(address(usdt), admin);
-    }
-
-    /*/////////////////////////////////////////////////////////////
-                            FORCE EXIT
-    /////////////////////////////////////////////////////////////*/
-
-    function test_forceRedeem_paysLpOwnWalletWithoutApproval() public {
-        _mint(lp1, 1_000e6);
-
-        vm.prank(concrete);
-        uint256 _shares = spoke.forceRedeem(lp1, 400e18, 0);
-
-        assertEq(_shares, 400e6);
-        assertEq(ct.balanceOf(lp1), 400e6, "paid to the LP");
-        assertEq(ct.balanceOf(concrete), 0);
-        assertEq(vusd.balanceOf(lp1), 600e18);
-        assertEq(gateway.spokeSupply(address(spoke)), 600e18);
-    }
-
-    function test_forceRedeem_revertIfNotConcreteOrNotWhitelisted() public {
-        _mint(lp1, 1_000e6);
-        vm.prank(stranger);
-        vm.expectRevert(abi.encodeWithSelector(IAccessManaged.AccessManagedUnauthorized.selector, stranger));
-        spoke.forceRedeem(lp1, 1e18, 0);
-
-        _coreDeposit(alice, 10e6);
-        vm.prank(concrete);
-        vm.expectRevert(abi.encodeWithSelector(ConcreteSpoke.NotWhitelisted.selector, alice));
-        spoke.forceRedeem(alice, 1e18, 0);
-    }
-
-    function test_forceRedeem_revertIfSanctioned() public {
-        _mint(lp1, 100e6);
-        _sanction(lp1);
-        vm.prank(concrete);
-        vm.expectRevert(abi.encodeWithSelector(Treasury.Sanctioned.selector, lp1));
-        spoke.forceRedeem(lp1, 100e18, 0);
-    }
-
-    function test_forceUnstakeAndRedeem_paysLpOwnWalletWithAllowance() public {
-        _fundAndApprove(lp1, 100e6);
-        uint256 _shares = spoke.mintAndStake(100e6, 0, lp1);
-        svusd.approve(address(spoke), type(uint256).max); // kept under the LP agreement
-        vm.stopPrank();
-
-        uint256 _expected = spoke.previewUnstakeAndRedeem(_shares);
-        vm.prank(concrete);
-        assertEq(spoke.forceUnstakeAndRedeem(lp1, _shares, _expected), 100e6);
-        assertEq(ct.balanceOf(lp1), 100e6, "paid to the LP's own wallet");
-        assertEq(svusd.balanceOf(lp1), 0);
-        assertEq(gateway.spokeSupply(address(spoke)), 0);
-    }
-
-    function test_forceUnstakeAndRedeem_revertIfNotConcreteNotWhitelistedNoAllowanceOrSanctioned() public {
-        _fundAndApprove(lp1, 100e6);
-        uint256 _shares = spoke.mintAndStake(100e6, 0, lp1);
-        svusd.transfer(stranger, _shares / 4);
-        vm.stopPrank();
-
-        vm.prank(vetro);
-        vm.expectRevert(abi.encodeWithSelector(IAccessManaged.AccessManagedUnauthorized.selector, vetro));
-        spoke.forceUnstakeAndRedeem(lp1, _shares / 4, 0);
-
-        vm.prank(stranger);
-        svusd.approve(address(spoke), _shares / 4);
-        vm.prank(concrete);
-        vm.expectRevert(abi.encodeWithSelector(ConcreteSpoke.NotWhitelisted.selector, stranger));
-        spoke.forceUnstakeAndRedeem(stranger, _shares / 4, 0);
-
-        // No allowance: the LP has to have approved the spoke
-        vm.prank(concrete);
-        vm.expectRevert(
-            abi.encodeWithSignature(
-                "ERC20InsufficientAllowance(address,uint256,uint256)", address(spoke), 0, _shares / 4
-            )
-        );
-        spoke.forceUnstakeAndRedeem(lp1, _shares / 4, 0);
-
-        vm.prank(lp1);
-        svusd.approve(address(spoke), type(uint256).max);
-        _sanction(lp1);
-        vm.prank(concrete);
-        vm.expectRevert(abi.encodeWithSelector(Treasury.Sanctioned.selector, lp1));
-        spoke.forceUnstakeAndRedeem(lp1, _shares / 4, 0);
     }
 
     /*/////////////////////////////////////////////////////////////

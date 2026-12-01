@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {IAccessManaged} from "@openzeppelin/contracts/access/manager/IAccessManaged.sol";
 import {ERC1967Proxy} from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {ERC4626Upgradeable} from "@openzeppelin/contracts-upgradeable/token/ERC20/extensions/ERC4626Upgradeable.sol";
@@ -27,6 +28,9 @@ abstract contract ConcreteLPVaultBase is ConcreteSpokeBase {
         vm.startPrank(admin);
         manager.setTargetFunctionRole(address(vault), _selectors, VAULT_ROLE);
         manager.grantRole(VAULT_ROLE, vetroSafe, 0);
+        bytes4[] memory _concreteSelectors = new bytes4[](1);
+        _concreteSelectors[0] = ConcreteLPVault.forceRedeem.selector;
+        manager.setTargetFunctionRole(address(vault), _concreteSelectors, CONCRETE_ROLE);
         vm.stopPrank();
 
         // The vault unstakes the extra itself
@@ -691,6 +695,70 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
     }
 
     /*/////////////////////////////////////////////////////////////
+                            FORCE EXIT
+    /////////////////////////////////////////////////////////////*/
+
+    function test_forceRedeem_paysLpOwnWalletWithoutApproval() public {
+        _depositCt(lp1, 1_000e6);
+
+        vm.expectEmit(address(vault));
+        emit ConcreteLPVault.ForceRedeemed(concrete, lp1, 400e6, 400e6);
+        vm.prank(concrete);
+        assertEq(vault.forceRedeem(lp1, 400e6, 400e6), 400e6);
+
+        assertEq(ct.balanceOf(lp1), 400e6, "paid to the LP");
+        assertEq(ct.balanceOf(concrete), 0);
+        assertEq(vault.balanceOf(lp1), 600e6);
+        assertEq(vault.allowance(lp1, concrete), 0);
+    }
+
+    function test_forceRedeem_removedFromWhitelist() public {
+        _depositCt(lp1, 100e6);
+        vm.prank(vetroSafe);
+        vault.setWhitelisted(lp1, false);
+        vm.prank(concrete);
+        assertEq(vault.forceRedeem(lp1, 100e6, 0), 100e6);
+        assertEq(ct.balanceOf(lp1), 100e6);
+    }
+
+    function test_forceRedeem_revertIfBelowMinimum() public {
+        _depositCt(lp1, 100e6);
+        vm.prank(concrete);
+        vm.expectRevert(abi.encodeWithSelector(ConcreteLPVault.RedeemableIsLessThanMinimum.selector, 100e6, 100e6 + 1));
+        vault.forceRedeem(lp1, 100e6, 100e6 + 1);
+    }
+
+    /// @dev No haircut forced on an LP: closed where `redeem` is (short, shut down, sanctioned)
+    function test_forceRedeem_revertWhereRedeemIsClosed() public {
+        _depositCt(lp1, 500e6);
+        _depositCt(lp2, 500e6);
+        ct.setRate(1.1e18);
+        _harvestSpoke();
+        vm.prank(concrete);
+        vm.expectRevert(abi.encodeWithSelector(ERC4626Upgradeable.ERC4626ExceededMaxRedeem.selector, lp1, 500e6, 0));
+        vault.forceRedeem(lp1, 500e6, 0);
+
+        _topUp();
+        vm.prank(concrete);
+        assertEq(vault.forceRedeem(lp1, 100e6, 0), 100e6, "open again once covered");
+
+        vm.prank(concrete);
+        vm.expectRevert(abi.encodeWithSelector(ERC4626Upgradeable.ERC4626ExceededMaxRedeem.selector, lp1, 401e6, 400e6));
+        vault.forceRedeem(lp1, 401e6, 0);
+
+        _sanction(lp2);
+        vm.prank(concrete);
+        vm.expectRevert(abi.encodeWithSelector(ERC4626Upgradeable.ERC4626ExceededMaxRedeem.selector, lp2, 1e6, 0));
+        vault.forceRedeem(lp2, 1e6, 0);
+
+        vm.startPrank(concrete);
+        spoke.setShutdown(true);
+        vm.expectRevert(abi.encodeWithSelector(ERC4626Upgradeable.ERC4626ExceededMaxRedeem.selector, lp1, 1e6, 0));
+        vault.forceRedeem(lp1, 1e6, 0);
+        vm.stopPrank();
+    }
+
+    /*/////////////////////////////////////////////////////////////
                             WHITELIST
     /////////////////////////////////////////////////////////////*/
 
@@ -732,6 +800,10 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         vm.expectRevert();
         vault.releaseSurplus(type(uint256).max, vetroSafe);
         vm.stopPrank();
+        // Only Concrete force exits
+        vm.prank(vetroSafe);
+        vm.expectRevert(abi.encodeWithSelector(IAccessManaged.AccessManagedUnauthorized.selector, vetroSafe));
+        vault.forceRedeem(lp1, 1, 0);
     }
 
     function test_sanctionedLpRefused() public {

@@ -40,8 +40,7 @@ import {ITreasury} from "./interfaces/ITreasury.sol";
  * ROLES (AccessManager)
  * @dev Every `restricted` function is permissioned in the AccessManager:
  * - `setWhitelisted`: behind a delay, so neither an addition nor a removal lands without warning.
- * - `setShutdown`, `forceRedeem` and `forceUnstakeAndRedeem`: Concrete, no delay. Shutdown stops mints, redeems and
- *   force exits.
+ * - `setShutdown`: Concrete, no delay. Shutdown stops mints and redeems.
  * - `sweep`: Concrete. ctDefiUSDT only once the Gateway no longer lists the spoke.
  * Redeems cannot be stopped through the AccessManager without a delay only if its configuration says so: a grant
  * delay on Concrete's role, a target admin delay on this spoke and an execution delay on the AccessManager admin.
@@ -100,10 +99,6 @@ contract ConcreteSpoke is IConcreteSpoke, AccessManagedUpgradeable, ReentrancyGu
                             EVENTS
     /////////////////////////////////////////////////////////////*/
 
-    event ForceRedeemed(address indexed caller, address indexed account, uint256 peggedTokenIn, uint256 amountOut);
-    event ForceUnstakedAndRedeemed(
-        address indexed caller, address indexed account, uint256 sharesIn, uint256 amountOut
-    );
     event Minted(address indexed caller, address indexed receiver, uint256 amountIn, uint256 peggedTokenOut);
     event Redeemed(address indexed account, address indexed receiver, uint256 peggedTokenIn, uint256 amountOut);
     event ShutdownUpdated(bool shutdown);
@@ -229,49 +224,7 @@ contract ConcreteSpoke is IConcreteSpoke, AccessManagedUpgradeable, ReentrancyGu
                             RESTRICTED
     /////////////////////////////////////////////////////////////*/
 
-    /**
-     * @notice Restricted (Concrete): redeem a whitelisted LP's VUSD, paid to the LP's own wallet
-     * @dev Burns without an allowance; stopped by shutdown like any redeem
-     * @param account_ LP to exit
-     * @param peggedTokenIn_ VUSD to burn from the LP
-     * @param minAmountOut_ Minimum ctDefiUSDT to pay
-     * @return _amountOut ctDefiUSDT paid to the LP
-     */
-    function forceRedeem(address account_, uint256 peggedTokenIn_, uint256 minAmountOut_)
-        external
-        restricted
-        nonReentrant
-        returns (uint256 _amountOut)
-    {
-        ConcreteSpokeStorage storage $ = _getStorage();
-        _checkWhitelisted($, account_);
-        _amountOut = _redeem($, account_, peggedTokenIn_, minAmountOut_, account_);
-        emit ForceRedeemed(msg.sender, account_, peggedTokenIn_, _amountOut);
-    }
-
-    /**
-     * @notice Restricted (Concrete): unstake a whitelisted LP's sVUSD and redeem it, paid to the LP's own wallet
-     * @dev Needs the LP's sVUSD allowance to this spoke (kept under the LP agreement); stopped by shutdown like any
-     * redeem
-     * @param account_ LP to exit
-     * @param sharesIn_ sVUSD to unstake from the LP
-     * @param minAmountOut_ Minimum ctDefiUSDT to pay
-     * @return _amountOut ctDefiUSDT paid to the LP
-     */
-    function forceUnstakeAndRedeem(address account_, uint256 sharesIn_, uint256 minAmountOut_)
-        external
-        restricted
-        nonReentrant
-        returns (uint256 _amountOut)
-    {
-        ConcreteSpokeStorage storage $ = _getStorage();
-        _checkWhitelisted($, account_);
-        _amountOut = _redeem($, address(this), _unstake($, account_, sharesIn_), minAmountOut_, account_);
-        emit ForceUnstakedAndRedeemed(msg.sender, account_, sharesIn_, _amountOut);
-    }
-
-    /// @notice Restricted (Concrete): shut the spoke down, or reopen it. Shutdown stops mints, redeems and force
-    /// exits.
+    /// @notice Restricted (Concrete): shut the spoke down, or reopen it. Shutdown stops mints and redeems.
     function setShutdown(bool shutdown_) external restricted {
         _getStorage().shutdown = shutdown_;
         emit ShutdownUpdated(shutdown_);
