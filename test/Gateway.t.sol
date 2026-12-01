@@ -792,13 +792,11 @@ contract GatewayTest is Test {
         mockOracle.updatePrice(price);
         gateway.updateMintFee(token, mintFee);
 
-        // Calculate expected token amount
-        uint256 oneToken = parseAmount(1, address(0), token);
-        uint256 VUSDForOneToken = gateway.previewDeposit(token, oneToken);
-        uint256 expectedToken = VUSDAmount.mulDiv(oneToken, VUSDForOneToken, Math.Rounding.Ceil);
-
         uint256 actualToken = gateway.previewMint(token, VUSDAmount);
-        assertEq(actualToken, expectedToken, "Incorrect token amount");
+        assertGe(gateway.previewDeposit(token, actualToken), VUSDAmount, "Mints less than requested");
+        if (actualToken > 0) {
+            assertLt(gateway.previewDeposit(token, actualToken - 1), VUSDAmount, "Not the least input");
+        }
     }
 
     function test_previewMint_revertForUnsupportedToken() public {
@@ -860,13 +858,11 @@ contract GatewayTest is Test {
         mockOracle.updatePrice(price);
         gateway.updateRedeemFee(token, redeemFee);
 
-        // Calculate expected PeggedToken amount
-        uint256 onePeggedToken = parseAmount(1, address(0), address(VUSD));
-        uint256 tokenForOnePeggedToken = gateway.previewRedeem(token, onePeggedToken);
-        uint256 expectedPeggedToken = tokenAmount.mulDiv(onePeggedToken, tokenForOnePeggedToken, Math.Rounding.Ceil);
-
         uint256 actualPeggedToken = gateway.previewWithdraw(token, tokenAmount);
-        assertEq(actualPeggedToken, expectedPeggedToken, "Incorrect PeggedToken amount");
+        assertGe(gateway.previewRedeem(token, actualPeggedToken), tokenAmount, "Redeems less than requested");
+        if (actualPeggedToken > 0) {
+            assertLt(gateway.previewRedeem(token, actualPeggedToken - 1), tokenAmount, "Not the least input");
+        }
     }
 
     function test_previewWithdraw_revertForUnsupportedToken() public {
@@ -1360,6 +1356,19 @@ contract GatewayTest is Test {
         gateway.withdraw(token, _max, type(uint256).max, bob);
         assertEq(IERC20(token).balanceOf(bob), _max);
         assertEq(gateway.maxWithdraw(token), 0);
+    }
+
+    function test_maxWithdraw_withdrawAtMaxSucceeds_offParWithFee() public {
+        mockOracle.updatePrice(1.00777e8);
+        gateway.updateRedeemFee(token, 30);
+        mintPeggedToken(bob, 1_000_000e18);
+        gateway.setWithdrawalDelayEnabled(false);
+
+        uint256 _max = gateway.maxWithdraw(token);
+        assertLe(gateway.previewWithdraw(token, _max), VUSD.totalSupply());
+        vm.prank(bob);
+        gateway.withdraw(token, _max, type(uint256).max, bob);
+        assertEq(IERC20(token).balanceOf(bob), _max);
     }
 
     function test_maxMint() public {

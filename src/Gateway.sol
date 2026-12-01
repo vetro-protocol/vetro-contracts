@@ -462,7 +462,7 @@ contract Gateway is IGateway, Initializable, ReentrancyGuardTransient {
 
         try _treasury.getMintPrice(tokenIn_) returns (uint256 _mintPrice, uint256 _unitPrice) {
             if (_maxMint == type(uint256).max) return _treasuryMax;
-            return Math.min(_treasuryMax, _tokenInput(tokenIn_, _maxMint, _mintPrice, _unitPrice));
+            return Math.min(_treasuryMax, _tokenInput(tokenIn_, _maxMint, _mintPrice, _unitPrice, Math.Rounding.Floor));
         } catch {
             return 0;
         }
@@ -562,28 +562,26 @@ contract Gateway is IGateway, Initializable, ReentrancyGuardTransient {
 
     /// @inheritdoc IGateway
     function previewDeposit(address tokenIn_, uint256 amountIn_) public view returns (uint256) {
-        // Calculate mintable based on given amountIn_, price of given token and mint fee.
-        return _calculatePeggedTokenOutput(tokenIn_, amountIn_);
+        (uint256 _mintPrice, uint256 _unitPrice) = ITreasury(treasury()).getMintPrice(tokenIn_);
+        return _peggedTokenOutput(tokenIn_, amountIn_, _mintPrice, _unitPrice);
     }
 
     /// @inheritdoc IGateway
     function previewMint(address tokenIn_, uint256 peggedTokenOut_) public view returns (uint256) {
-        uint256 _oneToken = 10 ** IERC20Metadata(tokenIn_).decimals();
-        uint256 _peggedTokenForOneToken = _calculatePeggedTokenOutput(tokenIn_, _oneToken);
-        return peggedTokenOut_.mulDiv(_oneToken, _peggedTokenForOneToken, Math.Rounding.Ceil);
+        (uint256 _mintPrice, uint256 _unitPrice) = ITreasury(treasury()).getMintPrice(tokenIn_);
+        return _tokenInput(tokenIn_, peggedTokenOut_, _mintPrice, _unitPrice, Math.Rounding.Ceil);
     }
 
     /// @inheritdoc IGateway
     function previewRedeem(address tokenOut_, uint256 peggedTokenIn_) public view returns (uint256) {
-        // Calculate redeemable based on given peggedTokenAmount_, price of given token and redeem fee.
-        return _calculateTokenOutput(tokenOut_, peggedTokenIn_);
+        (uint256 _redeemPrice, uint256 _unitPrice) = ITreasury(treasury()).getRedeemPrice(tokenOut_);
+        return _tokenOutput(tokenOut_, peggedTokenIn_, _redeemPrice, _unitPrice);
     }
 
     /// @inheritdoc IGateway
     function previewWithdraw(address tokenOut_, uint256 amountOut_) public view returns (uint256) {
-        uint256 _onePeggedToken = 10 ** _peggedTokenDecimals();
-        uint256 _tokensForOnePeggedToken = _calculateTokenOutput(tokenOut_, _onePeggedToken);
-        return amountOut_.mulDiv(_onePeggedToken, _tokensForOnePeggedToken, Math.Rounding.Ceil);
+        (uint256 _redeemPrice, uint256 _unitPrice) = ITreasury(treasury()).getRedeemPrice(tokenOut_);
+        return _peggedTokenInput(tokenOut_, amountOut_, _redeemPrice, _unitPrice);
     }
 
     /// @inheritdoc IGateway
@@ -843,36 +841,12 @@ contract Gateway is IGateway, Initializable, ReentrancyGuardTransient {
      * @dev Calculate PeggedToken output for a given token amount considering price and fees
      * @param tokenIn_ Input token address
      * @param amountIn_ Input token amount
+     * @param mintPrice_ Mint price from `Treasury.getMintPrice`
+     * @param unitPrice_ Price unit from `Treasury.getMintPrice`
      * @return _peggedTokenOut Amount of PeggedToken to mint after applying price and fees
      * @custom:formula peggedTokenOut = amountIn * mintPrice * (1 - mintFee), mintPrice being par from the Treasury's
      *                peg floor up, else the oracle price
      */
-    function _calculatePeggedTokenOutput(address tokenIn_, uint256 amountIn_)
-        private
-        view
-        returns (uint256 _peggedTokenOut)
-    {
-        (uint256 _mintPrice, uint256 _unitPrice) = ITreasury(treasury()).getMintPrice(tokenIn_);
-        return _peggedTokenOutput(tokenIn_, amountIn_, _mintPrice, _unitPrice);
-    }
-
-    /**
-     * @dev Calculate token output for a given PeggedToken input considering price and fees
-     * @param tokenOut_ Output token address
-     * @param peggedTokenIn_ Input PeggedToken amount
-     * @return _tokenAmountOut Token amount after price and fee adjustments
-     * @custom:formula tokenOut = peggedTokenIn / redeemPrice * (1 - redeemFee), redeemPrice being par up to the
-     *                Treasury's peg ceiling, else the oracle price
-     */
-    function _calculateTokenOutput(address tokenOut_, uint256 peggedTokenIn_)
-        private
-        view
-        returns (uint256 _tokenAmountOut)
-    {
-        (uint256 _redeemPrice, uint256 _unitPrice) = ITreasury(treasury()).getRedeemPrice(tokenOut_);
-        return _tokenOutput(tokenOut_, peggedTokenIn_, _redeemPrice, _unitPrice);
-    }
-
     function _peggedTokenOutput(address tokenIn_, uint256 amountIn_, uint256 mintPrice_, uint256 unitPrice_)
         private
         view
@@ -887,21 +861,56 @@ contract Gateway is IGateway, Initializable, ReentrancyGuardTransient {
         return _rawPeggedTokenAmount * 10 ** (_decimals - IERC20Metadata(tokenIn_).decimals());
     }
 
-    /// @dev Inverse of `_peggedTokenOutput`, rounded down so that depositing the
-    ///      result mints at most `peggedTokenOut_`. Returns `type(uint256).max` when the result does not fit.
-    function _tokenInput(address tokenIn_, uint256 peggedTokenOut_, uint256 mintPrice_, uint256 unitPrice_)
+    /**
+     * @dev Inverse of `_tokenOutput`, rounded up: the least PeggedToken input whose redemption gives at least
+     * `amountOut_`
+     */
+    function _peggedTokenInput(address tokenOut_, uint256 amountOut_, uint256 redeemPrice_, uint256 unitPrice_)
         private
         view
-        returns (uint256 _tokenAmountIn)
+        returns (uint256 _peggedTokenIn)
     {
         GatewayStorage storage $ = _getGatewayStorage();
-        uint256 _rawPeggedTokenAmount =
-            peggedTokenOut_ / 10 ** ($.peggedTokenDecimals - IERC20Metadata(tokenIn_).decimals());
-        uint256 _amountInAfterFee = _mulDivOrMax(_rawPeggedTokenAmount, unitPrice_, mintPrice_);
-        uint256 _mintFee = $.mintFee[tokenIn_];
-        return _mintFee > 0 ? _mulDivOrMax(_amountInAfterFee, MAX_BPS, MAX_BPS - _mintFee) : _amountInAfterFee;
+        uint256 _rawTokenAmount = amountOut_ * 10 ** ($.peggedTokenDecimals - IERC20Metadata(tokenOut_).decimals());
+        uint256 _peggedTokenInAfterFee = _rawTokenAmount.mulDiv(redeemPrice_, unitPrice_, Math.Rounding.Ceil);
+        uint256 _redeemFee = $.redeemFee[tokenOut_];
+        return _redeemFee > 0
+            ? _peggedTokenInAfterFee.mulDiv(MAX_BPS, MAX_BPS - _redeemFee, Math.Rounding.Ceil)
+            : _peggedTokenInAfterFee;
     }
 
+    /**
+     * @dev Inverse of `_peggedTokenOutput`. Rounded down, the result mints at most `peggedTokenOut_`; rounded up, it
+     * is the least input that mints at least `peggedTokenOut_`. Returns `type(uint256).max` when the result does not
+     * fit.
+     */
+    function _tokenInput(
+        address tokenIn_,
+        uint256 peggedTokenOut_,
+        uint256 mintPrice_,
+        uint256 unitPrice_,
+        Math.Rounding rounding_
+    ) private view returns (uint256 _tokenAmountIn) {
+        GatewayStorage storage $ = _getGatewayStorage();
+        uint256 _scale = 10 ** ($.peggedTokenDecimals - IERC20Metadata(tokenIn_).decimals());
+        uint256 _rawPeggedTokenAmount =
+            rounding_ == Math.Rounding.Ceil ? Math.ceilDiv(peggedTokenOut_, _scale) : peggedTokenOut_ / _scale;
+        uint256 _amountInAfterFee = _mulDivOrMax(_rawPeggedTokenAmount, unitPrice_, mintPrice_, rounding_);
+        uint256 _mintFee = $.mintFee[tokenIn_];
+        return
+            _mintFee > 0 ? _mulDivOrMax(_amountInAfterFee, MAX_BPS, MAX_BPS - _mintFee, rounding_) : _amountInAfterFee;
+    }
+
+    /**
+     * @dev Calculate token output for a given PeggedToken input considering price and fees
+     * @param tokenOut_ Output token address
+     * @param peggedTokenIn_ Input PeggedToken amount
+     * @param redeemPrice_ Redeem price from `Treasury.getRedeemPrice`
+     * @param unitPrice_ Price unit from `Treasury.getRedeemPrice`
+     * @return _tokenAmountOut Token amount after price and fee adjustments
+     * @custom:formula tokenOut = peggedTokenIn / redeemPrice * (1 - redeemFee), redeemPrice being par up to the
+     *                Treasury's peg ceiling, else the oracle price
+     */
     function _tokenOutput(address tokenOut_, uint256 peggedTokenIn_, uint256 redeemPrice_, uint256 unitPrice_)
         private
         view
@@ -917,10 +926,10 @@ contract Gateway is IGateway, Initializable, ReentrancyGuardTransient {
         return _rawTokenAmount / 10 ** (_decimals - IERC20Metadata(tokenOut_).decimals());
     }
 
-    /// @dev `x_ * y_ / d_` rounded down, saturated at `type(uint256).max`
-    function _mulDivOrMax(uint256 x_, uint256 y_, uint256 d_) private pure returns (uint256) {
+    /// @dev `x_ * y_ / d_` saturated at `type(uint256).max`
+    function _mulDivOrMax(uint256 x_, uint256 y_, uint256 d_, Math.Rounding rounding_) private pure returns (uint256) {
         (uint256 _high,) = Math.mul512(x_, y_);
-        return _high >= d_ ? type(uint256).max : x_.mulDiv(y_, d_);
+        return _high >= d_ ? type(uint256).max : x_.mulDiv(y_, d_, rounding_);
     }
 
     /**
@@ -997,11 +1006,6 @@ contract Gateway is IGateway, Initializable, ReentrancyGuardTransient {
     /// @dev Helper function to get peggedToken from storage
     function _peggedToken() private view returns (IPeggedToken) {
         return _getGatewayStorage().peggedToken;
-    }
-
-    /// @dev Helper function to get peggedTokenDecimals from storage
-    function _peggedTokenDecimals() private view returns (uint8) {
-        return _getGatewayStorage().peggedTokenDecimals;
     }
 
     /// @dev Supply the registered spokes back, summed rather than stored: spokes are few, and it saves a write on every
