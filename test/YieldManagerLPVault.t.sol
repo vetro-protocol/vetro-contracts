@@ -207,14 +207,20 @@ contract YieldManagerLPVaultTest is ConcreteLPVaultBase {
         assertEq(vault.deficitSVusd(), 0);
     }
 
-    /// @dev After a loss the vault refuses the release, so the batch reverts: the keeper falls back to
-    /// harvestAndDistribute
-    function test_rebalance_lossRevertsRelease() public {
+    /// @dev After a loss only Vetro's buffer above the target is released; what covers the spoke's deficit stays, and
+    /// the weekly batch still runs
+    function test_rebalance_lossReleasesOnlyBuffer() public {
         _stakeToVault(50_000e18);
         ct.setRate(0.99e18);
+        uint256 _spokeDeficit = gateway.spokeSupply(address(spoke)) - spoke.reserve();
+        assertEq(_spokeDeficit, 100_000e18);
+        assertGt(yieldManager.previewRebalanceLpVault(), 0);
+
         vm.prank(keeper);
-        vm.expectRevert();
-        yieldManager.rebalanceLpVault();
+        (, int256 _lpVaultDelta,) = yieldManager.harvestRebalanceAndDistribute(sources, amounts, 1e18);
+        assertGt(_lpVaultDelta, 0);
+        uint256 _kept = vault.requiredSVusd() + svusd.previewWithdraw(_spokeDeficit);
+        assertApproxEqAbs(svusd.balanceOf(address(vault)), _kept + _bufferTarget(), 1e12, "required, deficit, target");
     }
 
     /// @dev While the spoke is shut down the vault's exits and release are closed: nothing moves either way, and the

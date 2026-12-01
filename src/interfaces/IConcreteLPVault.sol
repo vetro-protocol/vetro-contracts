@@ -20,6 +20,7 @@ interface IConcreteLPVault {
     /// @notice sVUSD, which the vault holds as its stake
     function stakingVault() external view returns (address);
 
-    /// @notice sVUSD above what the shares require, less a rounding margin while shares are out. 0 when short.
+    /// @notice sVUSD above what the shares require (plus a rounding margin while shares are out) and what covers the
+    /// spoke's deficit. 0 when short.
     function surplusSVusd() external view returns (uint256);
 }
