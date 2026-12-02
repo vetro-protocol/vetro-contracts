@@ -25,7 +25,9 @@ const func: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
   const {address: chainlinkLeg} = await deployNonUpgradeable(
     hre,
     HemiBtcWbtcChainlinkFeed,
-    [Address.HEMIBTC_BTC_ORACLE, Address.CHAINLINK_WBTC_BTC_FEED, 18],
+    // maxAgeBase_: HEMIBTC/BTC, 24h heartbeat + 1h
+    // maxAgeQuote_: WBTC/BTC, 24h heartbeat + 1h
+    [Address.HEMIBTC_BTC_ORACLE, Address.CHAINLINK_WBTC_BTC_FEED, 18, 25 * 3600, 25 * 3600],
     'DerivedPriceFeedAdapter'
   )
 

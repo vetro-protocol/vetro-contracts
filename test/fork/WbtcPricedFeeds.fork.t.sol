@@ -64,10 +64,12 @@ contract WbtcPricedFeedsForkTest is Test {
     function setUp() public {
         vm.createSelectFork("ethereum", FORK_BLOCK);
 
-        cbBtcChainlink = new DerivedPriceFeedAdapter(CBBTC_BTC_DERIVED_FEED, WBTC_BTC_FEED, 8);
+        cbBtcChainlink =
+            new DerivedPriceFeedAdapter(CBBTC_BTC_DERIVED_FEED, WBTC_BTC_FEED, 8, STALE_PERIOD, STALE_PERIOD);
         cbBtcEma = new CurveStableSwapNGEmaFeedAdapter(POOL, cbBTC, 1, WBTC, 0, WBTC_UNIT_FEED);
         cbBtcFeed = new MinPriceFeedAdapter(cbBtcChainlink, cbBtcEma, 18);
-        hemiBtcChainlink = new DerivedPriceFeedAdapter(HEMIBTC_BTC_RATE_FEED, WBTC_BTC_FEED, 18);
+        hemiBtcChainlink =
+            new DerivedPriceFeedAdapter(HEMIBTC_BTC_RATE_FEED, WBTC_BTC_FEED, 18, STALE_PERIOD, STALE_PERIOD);
         hemiBtcFeed = new MinPriceFeedAdapter(
             hemiBtcChainlink, new CurveStableSwapNGEmaFeedAdapter(POOL, HEMIBTC, 2, WBTC, 0, WBTC_UNIT_FEED), 18
         );

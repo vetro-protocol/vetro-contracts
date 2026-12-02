@@ -35,8 +35,9 @@ contract vetBTC_E2E_Test is Test {
         owner = address(this);
 
         // Deploy DerivedPriceFeedAdapter: cbBTC/USD ÷ BTC/USD = cbBTC/BTC
-        cbBtcBtcFeed =
-            new DerivedPriceFeedAdapter(AggregatorV2V3Interface(CBBTC_USD_FEED), AggregatorV2V3Interface(BTC_USD_FEED), 8);
+        cbBtcBtcFeed = new DerivedPriceFeedAdapter(
+            AggregatorV2V3Interface(CBBTC_USD_FEED), AggregatorV2V3Interface(BTC_USD_FEED), 8, 25 hours, 75 minutes
+        );
 
         // Deploy a passthrough ERC-4626 vault wrapping real cbBTC
         cbBtcVault = new MockCbBTCVault(IERC20(cbBTC));

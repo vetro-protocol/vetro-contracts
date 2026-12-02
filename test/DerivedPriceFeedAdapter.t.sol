@@ -10,6 +10,8 @@ contract DerivedPriceFeedAdapterTest is Test {
     // Realistic BTC-range prices at 8 decimals (e.g. cbBTC/USD and BTC/USD)
     int256 constant BASE_USD_PRICE = 75_298.57e8;
     int256 constant QUOTE_USD_PRICE = 76_351.94e8;
+    uint256 constant MAX_AGE_BASE = 25 hours;
+    uint256 constant MAX_AGE_QUOTE = 75 minutes;
 
     MockChainlinkOracle baseFeed;
     MockChainlinkOracle quoteFeed;
@@ -18,7 +20,7 @@ contract DerivedPriceFeedAdapterTest is Test {
     function setUp() public {
         baseFeed = new MockChainlinkOracle(BASE_USD_PRICE);
         quoteFeed = new MockChainlinkOracle(QUOTE_USD_PRICE);
-        adapter = new DerivedPriceFeedAdapter(baseFeed, quoteFeed, 8);
+        adapter = new DerivedPriceFeedAdapter(baseFeed, quoteFeed, 8, MAX_AGE_BASE, MAX_AGE_QUOTE);
     }
 
     // ── constructor ──────────────────────────────────────────────────────────
@@ -30,24 +32,36 @@ contract DerivedPriceFeedAdapterTest is Test {
 
     function test_constructor_revertIfBaseFeedIsZero() public {
         vm.expectRevert(DerivedPriceFeedAdapter.ZeroAddress.selector);
-        new DerivedPriceFeedAdapter(MockChainlinkOracle(address(0)), quoteFeed, 8);
+        new DerivedPriceFeedAdapter(MockChainlinkOracle(address(0)), quoteFeed, 8, MAX_AGE_BASE, MAX_AGE_QUOTE);
     }
 
     function test_constructor_revertIfQuoteFeedIsZero() public {
         vm.expectRevert(DerivedPriceFeedAdapter.ZeroAddress.selector);
-        new DerivedPriceFeedAdapter(baseFeed, MockChainlinkOracle(address(0)), 8);
+        new DerivedPriceFeedAdapter(baseFeed, MockChainlinkOracle(address(0)), 8, MAX_AGE_BASE, MAX_AGE_QUOTE);
     }
 
     function test_constructor_revertIfOutputDecimalsTooLow() public {
         vm.expectRevert(DerivedPriceFeedAdapter.OutputDecimalsTooLow.selector);
-        new DerivedPriceFeedAdapter(baseFeed, quoteFeed, 7);
+        new DerivedPriceFeedAdapter(baseFeed, quoteFeed, 7, MAX_AGE_BASE, MAX_AGE_QUOTE);
+    }
+
+    function test_constructor_storesMaxAges() public view {
+        assertEq(adapter.maxAgeBase(), MAX_AGE_BASE);
+        assertEq(adapter.maxAgeQuote(), MAX_AGE_QUOTE);
+    }
+
+    function test_constructor_revertIfMaxAgeZero() public {
+        vm.expectRevert(DerivedPriceFeedAdapter.InvalidMaxAge.selector);
+        new DerivedPriceFeedAdapter(baseFeed, quoteFeed, 8, 0, MAX_AGE_QUOTE);
+        vm.expectRevert(DerivedPriceFeedAdapter.InvalidMaxAge.selector);
+        new DerivedPriceFeedAdapter(baseFeed, quoteFeed, 8, MAX_AGE_BASE, 0);
     }
 
     function test_constructor_allowsDifferentFeedDecimals() public {
         MockChainlinkOracle feed18 = new MockChainlinkOracle(75_298.57e18);
         feed18.setDecimals(18);
         // baseFeed 8 decimals, quoteFeed 18 decimals — should not revert
-        new DerivedPriceFeedAdapter(baseFeed, feed18, 8);
+        new DerivedPriceFeedAdapter(baseFeed, feed18, 8, MAX_AGE_BASE, MAX_AGE_QUOTE);
     }
 
     // ── metadata ─────────────────────────────────────────────────────────────
@@ -57,7 +71,8 @@ contract DerivedPriceFeedAdapterTest is Test {
     }
 
     function test_decimals_deployer_can_set_18() public {
-        DerivedPriceFeedAdapter adapter18 = new DerivedPriceFeedAdapter(baseFeed, quoteFeed, 18);
+        DerivedPriceFeedAdapter adapter18 =
+            new DerivedPriceFeedAdapter(baseFeed, quoteFeed, 18, MAX_AGE_BASE, MAX_AGE_QUOTE);
         assertEq(adapter18.decimals(), 18);
     }
 
@@ -140,7 +155,8 @@ contract DerivedPriceFeedAdapterTest is Test {
 
         MockChainlinkOracle feed18 = new MockChainlinkOracle(basePrice18);
         feed18.setDecimals(18);
-        DerivedPriceFeedAdapter mixedAdapter = new DerivedPriceFeedAdapter(feed18, quoteFeed, 8);
+        DerivedPriceFeedAdapter mixedAdapter =
+            new DerivedPriceFeedAdapter(feed18, quoteFeed, 8, MAX_AGE_BASE, MAX_AGE_QUOTE);
 
         quoteFeed.updatePrice(quotePrice8);
         (, int256 answer,,,) = mixedAdapter.latestRoundData();
@@ -180,6 +196,44 @@ contract DerivedPriceFeedAdapterTest is Test {
         vm.expectRevert(DerivedPriceFeedAdapter.InvalidTimestamp.selector);
         adapter.latestRoundData();
         vm.expectRevert(DerivedPriceFeedAdapter.InvalidTimestamp.selector);
+        adapter.latestTimestamp();
+    }
+
+    function test_latestRoundData_acceptsEachFeedAtItsMaxAge() public {
+        vm.warp(1_000_000);
+        baseFeed.setUpdatedAt(block.timestamp - MAX_AGE_BASE);
+        quoteFeed.setUpdatedAt(block.timestamp - MAX_AGE_QUOTE);
+        (,,, uint256 updatedAt,) = adapter.latestRoundData();
+        assertEq(updatedAt, block.timestamp - MAX_AGE_BASE);
+    }
+
+    function test_latestRoundData_revertIfBaseStale() public {
+        vm.warp(1_000_000);
+        baseFeed.setUpdatedAt(block.timestamp - MAX_AGE_BASE - 1);
+        quoteFeed.setUpdatedAt(block.timestamp);
+        _expectStaleOnAllReads();
+    }
+
+    function test_latestRoundData_revertIfQuoteStale() public {
+        vm.warp(1_000_000);
+        baseFeed.setUpdatedAt(block.timestamp);
+        quoteFeed.setUpdatedAt(block.timestamp - MAX_AGE_QUOTE - 1);
+        _expectStaleOnAllReads();
+    }
+
+    function test_latestRoundData_revertIfQuoteStaleWhileOlderBaseIsFresh() public {
+        vm.warp(1_000_000);
+        baseFeed.setUpdatedAt(block.timestamp - 20 hours);
+        quoteFeed.setUpdatedAt(block.timestamp - MAX_AGE_QUOTE - 1);
+        _expectStaleOnAllReads();
+    }
+
+    function _expectStaleOnAllReads() private {
+        vm.expectRevert(DerivedPriceFeedAdapter.StalePrice.selector);
+        adapter.latestRoundData();
+        vm.expectRevert(DerivedPriceFeedAdapter.StalePrice.selector);
+        adapter.latestAnswer();
+        vm.expectRevert(DerivedPriceFeedAdapter.StalePrice.selector);
         adapter.latestTimestamp();
     }
 
