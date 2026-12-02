@@ -102,7 +102,7 @@ All roles for Gateway and Treasury operations are managed on the **Treasury** co
 |------|----------|------------|---------|
 | DEFAULT_ADMIN_ROLE | `0x00` | Treasury, YieldDistributor | Protocol governance: whitelist tokens, set limits |
 | MAINTAINER_ROLE | `keccak256("MAINTAINER_ROLE")` | Treasury | Configuration: fees, oracles, deposit caps, whitelists, withdrawal settings, narrowing peg bands |
-| KEEPER_ROLE | `keccak256("KEEPER_ROLE")` | Treasury | Vault operations: push/pull, pause/unpause, swap; YieldManager harvest and distribute (it reads roles from the Treasury) |
+| KEEPER_ROLE | `keccak256("KEEPER_ROLE")` | Treasury | Vault operations: push/pull, pause/unpause, swap |
 | UMM_ROLE | `keccak256("UMM_ROLE")` | Treasury | AMO operations: mint/burn VUSD, harvest yield |
 | DISTRIBUTOR_ROLE | `keccak256("DISTRIBUTOR_ROLE")` | YieldDistributor | Distribute yield to StakingVault |
 | Owner (Ownable2Step) | N/A | VUSD, StakingVault | Blacklist, cooldown config, vault rewards |
@@ -165,7 +165,7 @@ Treasury.swap(address tokenIn_, address tokenOut_, uint256 amountIn_, uint256 mi
 
 ---
 
-### 2. UMM_ROLE Operations (Gateway; the role is held on the Treasury)
+### 2. UMM_ROLE Operations (Gateway + Treasury)
 
 #### 2.1 Mint VUSD for AMO
 
@@ -189,31 +189,16 @@ Gateway.burnFromAMO(uint256 amount_)
 - Exempt from the sanctions list: burning only reduces supply and AMO debt. Blocking it would leave unbacked AMO supply outstanding
 - **When**: Removing AMO liquidity, reducing outstanding AMO-minted supply
 
-#### 2.3 Harvest Yield
+#### 2.3 Harvest Excess Yield from Treasury
 
 ```
-Gateway.harvest(address source_, address receiver_, uint256 amount_)
-Gateway.harvestable(address source_)
+Treasury.harvest(address token_, address receiver_)
 ```
 
-- Mints up to `amount_` of a source's yield to `receiver_` as VUSD; no collateral moves
-- `source_` is `address(0)` for the core (`Treasury.reserve()` above `Gateway.coreSupply()`) or a registered spoke
-  (its `reserve()` above its `Gateway.spokeSupply`, and the yield joins that supply)
-- `amount_` is a cap: `type(uint256).max` takes all of it. Harvesting less leaves a margin in a spoke against a
-  negative share rate report, which would otherwise stop its mints until the rate recovers
-- Not bound by the mint limits, but counts against them: core yield uses `mintLimit` room, and a spoke's supply can
-  grow past its limit
-- A shut down spoke harvests 0
-- Reverts with `InvalidSpoke` for an unregistered spoke, when the source cannot be valued (stale feed, Concrete
-  paused), or with `Sanctioned` if `receiver_` is on the sanctions list
-- `YieldManager.harvest(source, amount)`, `YieldManager.harvestBatch(sources, amounts)` and
-  `YieldManager.harvestAndDistribute(sources, amounts, distributeAmount)` (a batch, then one distribute) call it for
-  the YieldManager's buffer. A batch is all or nothing: simulate it first and leave out a source that cannot be valued
-  (an amount of 0 does not skip it, the source is still valued). `YieldManager.harvestable(source)` ignores the
-  YieldManager's own role and screening
-- For `harvestAndDistribute`, pass `type(uint256).max` as `distributeAmount` to distribute what the caps allow after
-  the batch: `amountForApr` and `maxDistribute` read the current buffer, so read before the batch they leave out what
-  it adds
+- Withdraws excess reserves (reserve value - total VUSD supply) as profit
+- Only available when reserve exceeds backed supply
+- Returns the amount harvested
+- Reverts with `Sanctioned` if `receiver_` is on the sanctions list
 - **When**: After vault yield has been realized (see Yield Harvesting Workflow below)
 
 ---
@@ -229,7 +214,7 @@ YieldDistributor.distribute(uint256 amount_)
 - Caller must have VUSD balance >= `amount_` and approve YieldDistributor
 - Yield is dripped linearly over `yieldDuration` (default 7 days)
 - If called during an active period, remaining undistributed yield is combined with new amount
-- **When**: After harvesting yield (see Yield Harvesting Workflow)
+- **When**: After harvesting excess from Treasury (see Yield Harvesting Workflow)
 
 ---
 
@@ -298,8 +283,8 @@ Treasury.updatePriceTolerance(uint256 newPriceTolerance_)
 ```
 
 - In BPS, max 10000 (100%)
-- Default: 100 (1%). Prices outside 1 +/- tolerance revert that token's mint and redeem. `reserve()` still values
-  the token at its oracle price, so harvest (2.3) goes on and the token's discount only lowers the core yield
+- Default: 100 (1%). Prices outside 1 +/- tolerance revert that token's mint, redeem and harvest. `reserve()` still
+  values the token at its oracle price, so it does not block harvest of other tokens
 - Must stay above every peg band other than 0 (5.5): to go to or below a band, lower that band first with
   `Treasury.updatePegBand`, which MAINTAINER can do on its own
 
@@ -321,7 +306,9 @@ Treasury.updateDepositCap(address token_, uint256 newDepositCap_)
   (`Treasury.netDeposited(token)`) past the cap
 - Net deposits go up on each deposit and down on each redemption, never below 0. They gate intake, not holdings: a
   vault loss opens no room, and keeper swaps and migrated collateral take none
-- Harvest mints yield without moving collateral, so it leaves net deposits alone and yield takes no cap room
+- Harvest leaves net deposits alone, and the YieldManager's re-deposit adds what it paid, so yield takes room. Once
+  that would pass the cap, `YieldManager.harvest(token)` reverts and the yield stays in the Treasury: harvest another
+  token or raise the cap. Size caps with room for the yield
 - New tokens start uncapped (`type(uint256).max`) with net deposits at 0, and so does a token removed and whitelisted
   again. AMO mints and keeper operations ignore the cap
 - `Gateway.maxDeposit(token)` returns the room left, bounded by what the yield vault accepts and by `maxMint` in token
@@ -379,8 +366,7 @@ Treasury.updatePegBand(address token_, uint256 newPegBand_)
 
 - Token must be whitelisted; removing it from the whitelist clears its band
 - Other than 0, must be less than Treasury's `priceTolerance`, which in turn cannot be lowered to or below it (4.7)
-- When price is within peg band, deposit/redeem uses 1:1 rate. Harvest does not use the band: `reserve()` values
-  each token at its oracle price capped at par
+- When price is within peg band, deposit/redeem uses 1:1 rate, and harvest converts the excess at par
 - When outside peg band, uses oracle price (discount/premium)
 - Before the Treasury migration the band lives on the Gateway (`Gateway.updatePegBand`); the migration copies it
 
@@ -470,54 +456,6 @@ StakingVault.updateVaultRewards(address vaultRewards_)
 StakingVault.updateYieldDistributor(address distributor_)
 ```
 
-### 8. Spokes (Gateway + ConcreteSpoke)
-
-#### 8.1 Gateway Spoke Admin (DEFAULT_ADMIN)
-
-```
-Gateway.addSpoke(address spoke_)
-Gateway.increaseSpokeMintLimit(address spoke_, uint256 newLimit_)
-Gateway.decreaseSpokeMintLimit(address spoke_, uint256 newLimit_)
-Gateway.removeSpoke(address spoke_)
-```
-
-- A new spoke's LPs mint nothing until its limit is raised
-- Lowering the limit to 0 stops the spoke's mints; redeems stay open
-- `removeSpoke` needs zero supply (8.3)
-- A spoke's yield is harvested with `Gateway.harvest(spoke, receiver, amount)` (2.3), which raises its supply. A
-  shut down spoke harvests nothing
-- `ConcreteSpoke.reserve()` stays truthful while the spoke is shut down, so its health stays visible. It reverts while
-  Concrete's share price cannot be read
-
-#### 8.2 ConcreteSpoke AccessManager Configuration
-
-The spoke's `restricted` functions are permissioned in its AccessManager, deployed separately. Redeems cannot be
-stopped through the AccessManager without a delay only when it is configured as below. With D the whitelist delay:
-
-- `setWhitelisted`: a whitelist role with execution delay D (holder to be agreed with Concrete)
-- `setShutdown`, `forceRedeem` and `forceUnstakeAndRedeem`: a Concrete role, no delay
-- `sweep`: a Concrete role, delay at Concrete's choice. It sends any token other than ctDefiUSDT at any time, and
-  ctDefiUSDT only once the Gateway no longer lists the spoke (8.3)
-- Grant delay of at least D on the Concrete and whitelist roles
-- Target admin delay of at least D on the spoke
-- An execution delay on the AccessManager admin, so grants, revokes and role admin changes wait too
-- Raising a grant or target admin delay from 0 only takes effect after the AccessManager's 5-day `minSetback`:
-  whitelist no LP until the getters show the new delays on chain
-
-Outside the AccessManager, the spoke's ProxyAdmin (Safe), the VUSD blacklist (6.1), the Treasury sanctions list and
-`PeggedToken.updateGateway` (6.2) can still stop a given exit, as can removing the spoke from the StakingVault's
-instant withdraw whitelist (7.2, sVUSD exit only).
-
-#### 8.3 Retiring a Spoke
-
-1. Lower its Gateway limit to 0, which stops its mints, and harvest its yield (2.3), which joins its supply
-2. Have a whitelisted LP redeem the spoke's remaining `Gateway.spokeSupply` through the spoke in one call (not
-   possible while it is shut down). A remainder worth less than one share unit cannot be redeemed on its own: reopen
-   mints, have an LP mint, then redeem the whole supply in one call
-3. `Gateway.removeSpoke(spoke)`
-4. Concrete sweeps the shares left in the spoke (rounding remainders and yield since the last harvest) with
-   `ConcreteSpoke.sweep(ctDefiUSDT, receiver)`
-
 ---
 
 ## Yield Harvesting Workflow
@@ -564,34 +502,50 @@ What happens:
 YieldVault.pricePerShare()  // should be > previous value
 
 // Check Treasury's reserve increased
-Treasury.reserve()  // should be > Gateway.coreSupply() if there is excess
+Treasury.reserve()  // should be > total VUSD supply if there is excess
 ```
 
-#### Step 2: Harvest Yield as VUSD
+#### Step 2: Harvest Excess from Treasury
 
-**Who**: UMM_ROLE (or KEEPER_ROLE through the YieldManager)
-**Contract**: Gateway
+**Who**: UMM_ROLE
+**Contract**: Treasury
 
 ```
-Gateway.harvest(address source_, address receiver_, uint256 amount_)
+Treasury.harvest(address token_, address receiver_)
 ```
 
-- Mints the source's yield as VUSD (2.3); the collateral stays in the Treasury or the spoke
 - `receiver_` should be the address that will distribute yield (an address with DISTRIBUTOR_ROLE on YieldDistributor)
-- Through the YieldManager (KEEPER_ROLE): `YieldManager.harvestBatch(sources, amounts)` mints into its buffer, with
-  `sources` built from `address(0)` and `Gateway.getSpokes()`. Simulate first and leave out a source that cannot be
-  valued
+- Only works when `Treasury.reserve() > VUSD.totalSupply()`
+- Returns the excess collateral tokens (e.g., USDC)
 
-**Prerequisite**: The Yield Vault's `pricePerShare` must have increased (Step 1 completed), causing Treasury's reserve value to exceed the core supply.
+**Prerequisite**: The Yield Vault's `pricePerShare` must have increased (Step 1 completed), causing Treasury's reserve value to exceed the backed VUSD supply.
 
 **Verification**:
 ```solidity
-// Before harvest, check there is yield
-Gateway.harvestable(address(0))   // core: Treasury.reserve() - Gateway.coreSupply()
-Gateway.harvestable(spoke)        // a spoke: its reserve() - Gateway.spokeSupply(spoke)
+// Before harvest, check there is excess
+Treasury.reserve()        // e.g., 10,050,000 (in 18 decimals)
+VUSD.totalSupply() // e.g., 10,000,000
+// Excess = 50,000 available for harvest
 ```
 
-#### Step 3: Distribute Yield to StakingVault
+#### Step 3: Convert Harvested Tokens to VUSD
+
+The harvested tokens (e.g., USDC) need to be converted to VUSD before distribution to StakingVault holders.
+
+**Who**: Any address (no role required)
+**Contract**: Gateway
+
+```
+// Approve Gateway to spend the harvested tokens
+IERC20(token).approve(Gateway, amount)
+
+// Deposit to get VUSD
+Gateway.deposit(address token_, uint256 amount_, uint256 minVUSDOut_, address receiver_)
+```
+
+- Set `receiver_` to the address that will call `distribute`
+
+#### Step 4: Distribute Yield to StakingVault
 
 **Who**: DISTRIBUTOR_ROLE
 **Contract**: YieldDistributor
@@ -603,11 +557,6 @@ VUSD.approve(YieldDistributor, amount)
 // Distribute - yield drips linearly over yieldDuration (default 7 days)
 YieldDistributor.distribute(uint256 amount_)
 ```
-
-Through the YieldManager (KEEPER_ROLE), `YieldManager.distribute(amount)` pays from its buffer, or
-`YieldManager.harvestAndDistribute(sources, amounts, distributeAmount)` harvests and distributes in one call. The amount
-is clamped to `YieldManager.maxDistribute()` (the APR and absolute caps), and each distribution restarts the drip
-period, so distribute on the cadence the caps target rather than after every harvest.
 
 **Result**: StakingVault's `totalAssets()` gradually increases over the yield duration as `pullYield()` is called automatically on every deposit/withdraw/requestRedeem operation on StakingVault.
 
@@ -622,21 +571,19 @@ StakingVault.totalAssets()         // should gradually increase
 ### Complete Workflow Summary
 
 ```
-1. Keeper calls Strategy.rebalance()                      --> Yield Vault pricePerShare increases
-2. UMM calls Gateway.harvest(source, self, amount)        --> Yield minted to UMM as VUSD
-3. Distributor calls YieldDistributor.distribute(amount)  --> Yield drips to StakingVault over 7 days
+1. Keeper calls Strategy.rebalance()         --> Yield Vault pricePerShare increases
+2. UMM calls Treasury.harvest(token, self)   --> Excess collateral sent to UMM
+3. UMM deposits harvested tokens via Gateway --> Gets VUSD
+4. Distributor calls YieldDistributor.distribute(amount)  --> Yield drips to StakingVault over 7 days
 ```
-
-With the YieldManager, steps 2 and 3 are its keeper calls: `harvestBatch(sources, amounts)` then
-`distribute(amount)`, or `harvestAndDistribute(sources, amounts, distributeAmount)` in one call.
 
 ### Frequency Recommendations
 
 | Operation | Frequency | Trigger Condition |
 |-----------|-----------|-------------------|
 | Strategy rebalance | Daily to weekly | When underlying protocol has accumulated yield |
-| Gateway harvest | After each rebalance | When `Gateway.harvestable(source) > 0` |
-| YieldDistributor.distribute | After each harvest | When VUSD from harvest is available (through the YieldManager: when `maxDistribute() > 0`) |
+| Treasury harvest | After each rebalance | When `reserve > totalSupply` |
+| YieldDistributor.distribute | After each harvest | When VUSD from harvest is available |
 | Treasury.push | As needed | When idle collateral sits in Treasury |
 | Treasury.pull | As needed | When it is preferred to keep some asset idle in treasury to avoid pull from strategies |
 
@@ -798,11 +745,6 @@ proxy, the script has nothing to migrate: code changes ship as upgrades, like th
    - update the Treasury addresses (and their type, now a proxy) in this file and in
      `test/helpers/Address.ethereum.sol`
    - repoint keeper bots and monitoring at the new Treasury
-   - replace the YieldManager: run `--tags YieldDistributor,VetBTCYieldDistributor,YieldManager,VetBTCYieldManager`,
-     then `--tags MultisigTxs`, and have the Safe execute that batch. It deploys a new YieldManager in place of one
-     without `harvestBatch` (that one calls the removed `Treasury.harvest`), grants it UMM_ROLE and DISTRIBUTOR_ROLE,
-     and revokes both from the old one. Update `VUSD_YIELD_MANAGER` and `VETBTC_YIELD_MANAGER` in
-     `test/helpers/Address.ethereum.sol` and repoint the keeper at the new YieldManager and its signatures
    - set the deposit caps in a Safe batch of `Treasury.updateDepositCap(token, cap)` per token (4.9): the migration
      copies live state, so every token starts uncapped with net deposits at 0, and the migrated collateral is not
      counted
