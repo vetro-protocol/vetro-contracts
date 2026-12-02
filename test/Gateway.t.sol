@@ -792,13 +792,11 @@ contract GatewayTest is Test {
         mockOracle.updatePrice(price);
         gateway.updateMintFee(token, mintFee);
 
-        // Calculate expected token amount
-        uint256 oneToken = parseAmount(1, address(0), token);
-        uint256 VUSDForOneToken = gateway.previewDeposit(token, oneToken);
-        uint256 expectedToken = VUSDAmount.mulDiv(oneToken, VUSDForOneToken, Math.Rounding.Ceil);
-
         uint256 actualToken = gateway.previewMint(token, VUSDAmount);
-        assertEq(actualToken, expectedToken, "Incorrect token amount");
+        assertGe(gateway.previewDeposit(token, actualToken), VUSDAmount, "Mints less than requested");
+        if (actualToken > 0) {
+            assertLt(gateway.previewDeposit(token, actualToken - 1), VUSDAmount, "Not the least input");
+        }
     }
 
     function test_previewMint_revertForUnsupportedToken() public {
@@ -860,13 +858,11 @@ contract GatewayTest is Test {
         mockOracle.updatePrice(price);
         gateway.updateRedeemFee(token, redeemFee);
 
-        // Calculate expected PeggedToken amount
-        uint256 onePeggedToken = parseAmount(1, address(0), address(VUSD));
-        uint256 tokenForOnePeggedToken = gateway.previewRedeem(token, onePeggedToken);
-        uint256 expectedPeggedToken = tokenAmount.mulDiv(onePeggedToken, tokenForOnePeggedToken, Math.Rounding.Ceil);
-
         uint256 actualPeggedToken = gateway.previewWithdraw(token, tokenAmount);
-        assertEq(actualPeggedToken, expectedPeggedToken, "Incorrect PeggedToken amount");
+        assertGe(gateway.previewRedeem(token, actualPeggedToken), tokenAmount, "Redeems less than requested");
+        if (actualPeggedToken > 0) {
+            assertLt(gateway.previewRedeem(token, actualPeggedToken - 1), tokenAmount, "Not the least input");
+        }
     }
 
     function test_previewWithdraw_revertForUnsupportedToken() public {
@@ -1279,6 +1275,100 @@ contract GatewayTest is Test {
         assertEq(IERC20(token).balanceOf(alice), 10e6);
         assertEq(treasury.netDeposited(token), 90e6);
         assertEq(gateway.maxDeposit(token), 0, "90 net deposited is still past the cap");
+    }
+
+    function test_maxDeposit_cappedByMintLimit() public {
+        mockOracle.updatePrice(1e8);
+        vm.prank(admin);
+        gateway.updateMintLimit(100e18);
+        mintPeggedToken(alice, 70e18);
+        assertEq(gateway.maxDeposit(token), 30e6);
+
+        deal(token, bob, 30e6);
+        vm.startPrank(bob);
+        IERC20(token).forceApprove(address(gateway), 30e6);
+        gateway.deposit(token, 30e6, 0, bob);
+        vm.stopPrank();
+        assertEq(gateway.maxDeposit(token), 0);
+    }
+
+    function testFuzz_maxDeposit_depositAtMaxSucceeds(int256 price, uint256 mintFee, uint256 mintLimit) public {
+        mockOracle.updatePrice(bound(price, 0.99e8, 1.01e8));
+        gateway.updateMintFee(token, bound(mintFee, 0, gateway.MAX_FEE_BPS()));
+        vm.prank(admin);
+        gateway.updateMintLimit(bound(mintLimit, 1e18, 1e30));
+
+        uint256 _max = gateway.maxDeposit(token);
+        deal(token, bob, _max);
+        vm.startPrank(bob);
+        IERC20(token).forceApprove(address(gateway), _max);
+        gateway.deposit(token, _max, 0, bob);
+        vm.stopPrank();
+        assertLe(VUSD.totalSupply(), gateway.mintLimit());
+        assertLt(gateway.maxMint(), 1e13, "maxDeposit is tight");
+    }
+
+    function test_maxDeposit_returnZeroIfPriceStale() public {
+        vm.warp(vm.getBlockTimestamp() + 1 hours);
+        assertEq(gateway.maxDeposit(token), 0);
+    }
+
+    function test_maxDeposit_returnZeroIfPriceOutOfTolerance() public {
+        mockOracle.updatePrice(0.98e8);
+        assertEq(gateway.maxDeposit(token), 0);
+    }
+
+    function test_maxWithdraw_returnZeroIfWithdrawPaused() public {
+        mockOracle.updatePrice(1e8);
+        mintPeggedToken(bob, 100e18);
+        treasury.setWithdrawActive(token, false);
+        assertEq(gateway.maxWithdraw(token), 0);
+    }
+
+    function test_maxWithdraw_returnZeroIfPriceStale() public {
+        mockOracle.updatePrice(1e8);
+        mintPeggedToken(bob, 100e18);
+        vm.warp(vm.getBlockTimestamp() + 1 hours);
+        assertEq(gateway.maxWithdraw(token), 0);
+    }
+
+    function test_maxWithdraw_returnZeroIfPriceOutOfTolerance() public {
+        mockOracle.updatePrice(1e8);
+        mintPeggedToken(bob, 100e18);
+        mockOracle.updatePrice(1.02e8);
+        assertEq(gateway.maxWithdraw(token), 0);
+    }
+
+    function test_maxWithdraw_returnZeroIfNotWhitelisted() public {
+        mockOracle.updatePrice(1e8);
+        mintPeggedToken(bob, 100e18);
+        assertEq(gateway.maxWithdraw(address(new MockERC20())), 0);
+    }
+
+    function test_maxWithdraw_withdrawAtMaxSucceeds() public {
+        mockOracle.updatePrice(1e8);
+        mintPeggedToken(bob, 100e18);
+        gateway.setWithdrawalDelayEnabled(false);
+
+        uint256 _max = gateway.maxWithdraw(token);
+        assertEq(_max, 100e6);
+        vm.prank(bob);
+        gateway.withdraw(token, _max, type(uint256).max, bob);
+        assertEq(IERC20(token).balanceOf(bob), _max);
+        assertEq(gateway.maxWithdraw(token), 0);
+    }
+
+    function test_maxWithdraw_withdrawAtMaxSucceeds_offParWithFee() public {
+        mockOracle.updatePrice(1.00777e8);
+        gateway.updateRedeemFee(token, 30);
+        mintPeggedToken(bob, 1_000_000e18);
+        gateway.setWithdrawalDelayEnabled(false);
+
+        uint256 _max = gateway.maxWithdraw(token);
+        assertLe(gateway.previewWithdraw(token, _max), VUSD.totalSupply());
+        vm.prank(bob);
+        gateway.withdraw(token, _max, type(uint256).max, bob);
+        assertEq(IERC20(token).balanceOf(bob), _max);
     }
 
     function test_maxMint() public {

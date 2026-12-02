@@ -898,7 +898,7 @@ contract UpgradedForkTest is VetroFlowsForkTest {
 }
 
 /// @dev The peg band moves from the Gateway to the Treasury, so the whole rollout, migration then Gateway upgrade,
-///      must leave every quote unchanged in the same block
+///      must leave every quote unchanged in the same block, except the previewMint and previewWithdraw rounding fix
 contract MigrationPriceForkTest is VetroForkBase {
     function test_migrateAndUpgrade_preservesPrices() public {
         Stack[2] memory _s = _stacks();
@@ -914,7 +914,14 @@ contract MigrationPriceForkTest is VetroForkBase {
             uint256[] memory _after = _quotes(_s[i]);
             assertEq(_after.length, _before[i].length, "collateral list changed");
             for (uint256 j; j < _after.length; ++j) {
-                assertEq(_after[j], _before[i][j], string.concat(_s[i].name, " quote ", vm.toString(j)));
+                string memory _label = string.concat(_s[i].name, " quote ", vm.toString(j));
+                if (j % 2 == 0) {
+                    assertEq(_after[j], _before[i][j], _label);
+                } else {
+                    // previewMint and previewWithdraw are now exact inverses: they only drop the old overcharge
+                    assertLe(_after[j], _before[i][j], _label);
+                    assertApproxEqRel(_after[j], _before[i][j], 1e12, _label);
+                }
             }
         }
     }
