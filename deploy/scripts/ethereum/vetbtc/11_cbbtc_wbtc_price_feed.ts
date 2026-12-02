@@ -32,7 +32,9 @@ const func: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
   const {address: chainlinkLeg} = await deployNonUpgradeable(
     hre,
     CbBtcWbtcChainlinkFeed,
-    [cbBtcBtcFeed, Address.CHAINLINK_WBTC_BTC_FEED, 8],
+    // maxAgeBase_: the cbBTC/BTC adapter checks each of its sources, so use its longest max age
+    // maxAgeQuote_: WBTC/BTC, 24h heartbeat + 1h
+    [cbBtcBtcFeed, Address.CHAINLINK_WBTC_BTC_FEED, 8, 25 * 3600, 25 * 3600],
     'DerivedPriceFeedAdapter'
   )
 

@@ -13,6 +13,8 @@ const func: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
     Address.CHAINLINK_CBBTC_USD_FEED,
     Address.CHAINLINK_BTC_USD_FEED,
     8, // decimals_  (output precision, min 8)
+    25 * 3600, // maxAgeBase_  (cbBTC/USD: 24h heartbeat + 1h)
+    4500, // maxAgeQuote_ (BTC/USD: 1h heartbeat + 15min)
   ])
 }
 

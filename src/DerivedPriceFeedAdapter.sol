@@ -15,12 +15,16 @@ import {
 ///         Feeds may have different decimal precisions; output decimals are set at deployment.
 ///         Historical round queries are not supported; only latest-price methods are meaningful
 ///         for a derived feed whose two sources update on independent schedules.
+///         Each source has its own max age, set from its heartbeat. A heartbeat change needs a redeploy.
+///         The consumer's stale period must be at least max(maxAgeBase, maxAgeQuote); it is only a backstop.
 contract DerivedPriceFeedAdapter is AggregatorV2V3Interface {
     error ZeroAddress();
     error InvalidPrice();
     error OutputDecimalsTooLow();
     error HistoricalRoundsNotSupported();
     error InvalidTimestamp();
+    error InvalidMaxAge();
+    error StalePrice();
 
     /// @notice Chainlink feed for the base asset (e.g. cbBTC/USD).
     AggregatorV2V3Interface public immutable baseFeed;
@@ -28,6 +32,12 @@ contract DerivedPriceFeedAdapter is AggregatorV2V3Interface {
     /// @notice Chainlink feed for the quote asset, sharing the same intermediate as baseFeed
     ///         (e.g. BTC/USD).
     AggregatorV2V3Interface public immutable quoteFeed;
+
+    /// @notice Max age (seconds) of a baseFeed answer.
+    uint256 public immutable maxAgeBase;
+
+    /// @notice Max age (seconds) of a quoteFeed answer.
+    uint256 public immutable maxAgeQuote;
 
     uint8 private immutable _decimals;
 
@@ -41,11 +51,24 @@ contract DerivedPriceFeedAdapter is AggregatorV2V3Interface {
     /// @param baseFeed_   Chainlink feed for the base asset (e.g. cbBTC/USD, hemiBTC/USD).
     /// @param quoteFeed_  Chainlink feed for the quote asset (e.g. BTC/USD).
     /// @param decimals_   Decimal precision of the derived output feed (minimum 8).
-    constructor(AggregatorV2V3Interface baseFeed_, AggregatorV2V3Interface quoteFeed_, uint8 decimals_) {
-        if (address(baseFeed_) == address(0) || address(quoteFeed_) == address(0)) revert ZeroAddress();
+    /// @param maxAgeBase_  Max age (seconds) of a baseFeed answer: its heartbeat plus a buffer.
+    /// @param maxAgeQuote_ Max age (seconds) of a quoteFeed answer: its heartbeat plus a buffer.
+    constructor(
+        AggregatorV2V3Interface baseFeed_,
+        AggregatorV2V3Interface quoteFeed_,
+        uint8 decimals_,
+        uint256 maxAgeBase_,
+        uint256 maxAgeQuote_
+    ) {
+        if (address(baseFeed_) == address(0) || address(quoteFeed_) == address(0)) {
+            revert ZeroAddress();
+        }
         if (decimals_ < 8) revert OutputDecimalsTooLow();
+        if (maxAgeBase_ == 0 || maxAgeQuote_ == 0) revert InvalidMaxAge();
         baseFeed = baseFeed_;
         quoteFeed = quoteFeed_;
+        maxAgeBase = maxAgeBase_;
+        maxAgeQuote = maxAgeQuote_;
         _decimals = decimals_;
         _numeratorScale = int256(10 ** uint256(quoteFeed_.decimals() + decimals_));
         _denominatorScale = int256(10 ** uint256(baseFeed_.decimals()));
@@ -76,10 +99,8 @@ contract DerivedPriceFeedAdapter is AggregatorV2V3Interface {
         view
         returns (uint80 _roundId, int256 _answer, uint256 _startedAt, uint256 _updatedAt, uint80 _answeredInRound)
     {
-        (, int256 _basePrice,, uint256 _baseUpdatedAt,) = baseFeed.latestRoundData();
-        (, int256 _quotePrice,, uint256 _quoteUpdatedAt,) = quoteFeed.latestRoundData();
-        _updatedAt = _minUpdatedAt(_baseUpdatedAt, _quoteUpdatedAt);
-        return (1, _derive(_basePrice, _quotePrice), _updatedAt, _updatedAt, 1);
+        (_answer, _updatedAt) = _latest();
+        return (1, _answer, _updatedAt, _updatedAt, 1);
     }
 
     /// @inheritdoc AggregatorV3Interface
@@ -89,17 +110,13 @@ contract DerivedPriceFeedAdapter is AggregatorV2V3Interface {
     }
 
     /// @inheritdoc AggregatorInterface
-    function latestAnswer() external view returns (int256) {
-        (, int256 _basePrice,,,) = baseFeed.latestRoundData();
-        (, int256 _quotePrice,,,) = quoteFeed.latestRoundData();
-        return _derive(_basePrice, _quotePrice);
+    function latestAnswer() external view returns (int256 _answer) {
+        (_answer,) = _latest();
     }
 
     /// @inheritdoc AggregatorInterface
-    function latestTimestamp() external view returns (uint256) {
-        (,,, uint256 _baseUpdatedAt,) = baseFeed.latestRoundData();
-        (,,, uint256 _quoteUpdatedAt,) = quoteFeed.latestRoundData();
-        return _minUpdatedAt(_baseUpdatedAt, _quoteUpdatedAt);
+    function latestTimestamp() external view returns (uint256 _updatedAt) {
+        (, _updatedAt) = _latest();
     }
 
     /// @inheritdoc AggregatorInterface
@@ -120,17 +137,24 @@ contract DerivedPriceFeedAdapter is AggregatorV2V3Interface {
         revert HistoricalRoundsNotSupported();
     }
 
+    function _latest() private view returns (int256 _answer, uint256 _updatedAt) {
+        (, int256 _basePrice,, uint256 _baseUpdatedAt,) = baseFeed.latestRoundData();
+        (, int256 _quotePrice,, uint256 _quoteUpdatedAt,) = quoteFeed.latestRoundData();
+        _checkTimestamp(_baseUpdatedAt, maxAgeBase);
+        _checkTimestamp(_quoteUpdatedAt, maxAgeQuote);
+        _answer = _derive(_basePrice, _quotePrice);
+        _updatedAt = _baseUpdatedAt < _quoteUpdatedAt ? _baseUpdatedAt : _quoteUpdatedAt;
+    }
+
     function _derive(int256 basePrice_, int256 quotePrice_) private view returns (int256 _result) {
         if (basePrice_ <= 0 || quotePrice_ <= 0) revert InvalidPrice();
         _result = (basePrice_ * _numeratorScale) / (quotePrice_ * _denominatorScale);
         if (_result <= 0) revert InvalidPrice();
     }
 
-    /// @dev Checks each source before the min(): a valid timestamp must not hide a zero or future one.
-    function _minUpdatedAt(uint256 updatedAtA_, uint256 updatedAtB_) private view returns (uint256) {
-        if (updatedAtA_ == 0 || updatedAtA_ > block.timestamp || updatedAtB_ == 0 || updatedAtB_ > block.timestamp) {
-            revert InvalidTimestamp();
-        }
-        return updatedAtA_ < updatedAtB_ ? updatedAtA_ : updatedAtB_;
+    /// @dev Checks each source before the min(): a valid timestamp must not hide a zero, future or stale one.
+    function _checkTimestamp(uint256 updatedAt_, uint256 maxAge_) private view {
+        if (updatedAt_ == 0 || updatedAt_ > block.timestamp) revert InvalidTimestamp();
+        if (block.timestamp - updatedAt_ > maxAge_) revert StalePrice();
     }
 }
