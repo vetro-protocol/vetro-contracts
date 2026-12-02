@@ -10,23 +10,32 @@ import {
 
 /// @title MinPriceFeedAdapter
 /// @notice Lower of two feeds pricing the same asset in the same unit: min(feedA, feedB).
-///         E.g. hemiBTC/BTC = min(Chainlink HEMIBTC/BTC exchange rate, Curve EMA hemiBTC/BTC), so a market
-///         discount the exchange-rate feed cannot see still lowers the price. Raising either source above the
-///         other has no effect; lowering one only lowers the price.
+///         Reverts if feedB is below feedA by more than maxDeviation of feedA. When feedA is the lower feed,
+///         the min() already returns it, so no bound applies.
+///         E.g. cbBTC/WBTC = min(Chainlink cbBTC/WBTC, Curve EMA cbBTC/WBTC), so a market discount Chainlink
+///         cannot see still lowers the price, but a Chainlink premium more than maxDeviation stops the feed.
+///         With maxDeviation at 100% there is no bound.
 ///         Feeds may have different decimal precisions; output decimals are set at deployment.
 ///         Historical round queries are not supported.
 contract MinPriceFeedAdapter is AggregatorV2V3Interface {
     error ZeroAddress();
     error InvalidPrice();
     error OutputDecimalsTooLow();
+    error MaxDeviationTooHigh();
+    error MaxDeviationExceeded();
     error HistoricalRoundsNotSupported();
     error InvalidTimestamp();
 
-    /// @notice First source (e.g. the primary Chainlink feed).
+    uint256 private constant MAX_BPS = 10_000;
+
+    /// @notice Reference source (e.g. the primary Chainlink feed).
     AggregatorV2V3Interface public immutable feedA;
 
     /// @notice Second source (e.g. CurveStableSwapNGEmaFeedAdapter).
     AggregatorV2V3Interface public immutable feedB;
+
+    /// @notice Maximum amount feedB can be below feedA, in bps of feedA.
+    uint256 public immutable maxDeviation;
 
     uint8 private immutable _decimals;
 
@@ -36,14 +45,22 @@ contract MinPriceFeedAdapter is AggregatorV2V3Interface {
     int256 private immutable _scaleDownA;
     int256 private immutable _scaleDownB;
 
-    /// @param feedA_     First feed.
-    /// @param feedB_     Second feed, same asset and unit as feedA_.
-    /// @param decimals_  Decimal precision of the output feed (minimum 8).
-    constructor(AggregatorV2V3Interface feedA_, AggregatorV2V3Interface feedB_, uint8 decimals_) {
+    /// @param feedA_        Reference feed.
+    /// @param feedB_        Second feed, same asset and unit as feedA_.
+    /// @param decimals_     Decimal precision of the output feed (minimum 8).
+    /// @param maxDeviation_ Maximum amount feedB can be below feedA, in bps of feedA (10000 = no bound).
+    constructor(
+        AggregatorV2V3Interface feedA_,
+        AggregatorV2V3Interface feedB_,
+        uint8 decimals_,
+        uint256 maxDeviation_
+    ) {
         if (address(feedA_) == address(0) || address(feedB_) == address(0)) revert ZeroAddress();
         if (decimals_ < 8) revert OutputDecimalsTooLow();
+        if (maxDeviation_ > MAX_BPS) revert MaxDeviationTooHigh();
         feedA = feedA_;
         feedB = feedB_;
+        maxDeviation = maxDeviation_;
         _decimals = decimals_;
         _scaleUp = int256(10 ** uint256(decimals_));
         _scaleDownA = int256(10 ** uint256(feedA_.decimals()));
@@ -118,13 +135,15 @@ contract MinPriceFeedAdapter is AggregatorV2V3Interface {
     }
 
     /// @dev Reverts on a non-positive source rather than returning the other: a broken source must not be
-    ///      silently dropped from the min().
-    function _lower(int256 priceA_, int256 priceB_) private view returns (int256 _result) {
+    ///      silently dropped from the min(). Reverts if feedB is below feedA by more than maxDeviation.
+    function _lower(int256 priceA_, int256 priceB_) private view returns (int256) {
         if (priceA_ <= 0 || priceB_ <= 0) revert InvalidPrice();
         int256 _a = (priceA_ * _scaleUp) / _scaleDownA;
         int256 _b = (priceB_ * _scaleUp) / _scaleDownB;
-        _result = _a < _b ? _a : _b;
-        if (_result <= 0) revert InvalidPrice();
+        if (_a <= 0 || _b <= 0) revert InvalidPrice();
+        if (_a <= _b) return _a;
+        if ((_a - _b) * int256(MAX_BPS) > _a * int256(maxDeviation)) revert MaxDeviationExceeded();
+        return _b;
     }
 
     /// @dev Checks each source before the min(): a valid timestamp must not hide a zero or future one.
