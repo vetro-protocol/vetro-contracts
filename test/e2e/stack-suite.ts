@@ -11,7 +11,7 @@ import * as path from 'path'
  *
  * Runs against a mainnet fork using the contract addresses of a release JSON file, and reads all config (fees,
  * delays, cooldowns) from on-chain state so it works regardless of deployment configuration. Each stack's test file
- * passes its collateral tokens.
+ * passes its collateral tokens; the suite fails if the Treasury whitelists a token the stack does not list.
  *
  * Prerequisites:
  *   - ETHEREUM_NODE_URL: RPC URL to fork
@@ -30,7 +30,7 @@ export interface StackToken {
 
 export interface StackConfig {
   defaultRelease: string
-  // The first token also funds the yield flows
+  // The first token also funds the yield and sanctions flows
   tokens: StackToken[]
   // Amounts below are in VUSD units; a stack pegged to a pricier unit divides them (vetBTC: 10000)
   amountDivisor: number
@@ -62,6 +62,8 @@ interface ReleaseConfig {
 }
 
 const ONE_DAY = 24 * 60 * 60
+// Ronin bridge exploiter, on the OFAC list
+const OFAC_LISTED = '0x098B716B8Aaf21512996dC57EB0615e2383E2f96'
 
 /**
  * Forked networks retain mainnet's base fee, which can cause "maxFeePerGas too low" errors.
@@ -71,11 +73,12 @@ const resetBaseFee = async () => {
 }
 
 /**
- * Impersonates an account, funds it with ETH from `funder` and returns its signer.
+ * Impersonates an account, gives it ETH for gas and returns its signer.
  */
-const impersonate = async (address: string, funder: SignerWithAddress): Promise<any> => {
+const impersonate = async (address: string): Promise<any> => {
   await network.provider.request({method: 'hardhat_impersonateAccount', params: [address]})
-  await funder.sendTransaction({to: address, value: parseUnits('1', 18)})
+  // Whales can be contracts that reject plain ETH transfers
+  await network.provider.send('hardhat_setBalance', [address, '0xde0b6b3a7640000'])
   return ethers.getSigner(address)
 }
 
@@ -122,7 +125,7 @@ export const describeStack = (config: StackConfig) => {
       await resetBaseFee()
 
       const owner = release.governance.owner
-      const ownerSigner = await impersonate(owner, deployer)
+      const ownerSigner = await impersonate(owner)
 
       const KEEPER_ROLE = await treasury.KEEPER_ROLE()
       if (!(await treasury.hasRole(KEEPER_ROLE, keeper.address))) {
@@ -142,7 +145,7 @@ export const describeStack = (config: StackConfig) => {
       await stopImpersonating(owner)
 
       for (const token of tokens) {
-        const whale = await impersonate(token.whale, deployer)
+        const whale = await impersonate(token.whale)
         await resetBaseFee()
         await erc20[token.symbol].connect(whale).transfer(user1.address, parseUnits(token.funding[0], token.decimals))
         await erc20[token.symbol].connect(whale).transfer(user2.address, parseUnits(token.funding[1], token.decimals))
@@ -194,6 +197,15 @@ export const describeStack = (config: StackConfig) => {
         const balance = await erc20[token.symbol].balanceOf(user1.address)
         console.log(`  User1 ${token.symbol} balance: ${format(token, balance)}`)
       }
+    })
+
+    describe('0. Coverage', function () {
+      it('should cover every token the Treasury whitelists', async function () {
+        const whitelisted: string[] = await treasury.whitelistedTokens()
+        const covered = tokens.map(({address}) => address.toLowerCase())
+        const missing = whitelisted.filter((token) => !covered.includes(token.toLowerCase()))
+        expect(missing, `whitelisted tokens without e2e coverage: ${missing.join(', ')}`).to.be.empty
+      })
     })
 
     describe('1. User Actions', function () {
@@ -527,6 +539,65 @@ export const describeStack = (config: StackConfig) => {
         const totalAssets = await stakingVault.totalAssets()
         console.log(`    StakingVault total assets: ${formatUnits(totalAssets, 18)}`)
         expect(totalAssets).to.be.gte(0)
+      })
+    })
+
+    describe('5. Sanctions', function () {
+      this.timeout(120000)
+
+      const blacklisted = ethers.Wallet.createRandom().address
+
+      before(async function () {
+        // A Treasury from before the migration has no sanctions list
+        let list = ethers.constants.AddressZero
+        try {
+          list = await treasury.sanctionsList()
+        } catch {}
+        if (list === ethers.constants.AddressZero) {
+          console.log('    No sanctions list on this Treasury, skipping')
+          this.skip()
+        }
+        const sanctionsList = await ethers.getContractAt('SanctionsList', list)
+        expect(await sanctionsList.PEGGED_TOKEN()).to.equal(peggedToken.address)
+
+        const owner = await peggedToken.owner()
+        const ownerSigner = await impersonate(owner)
+        await peggedToken.connect(ownerSigner).addToBlacklist(blacklisted)
+        await stopImpersonating(owner)
+      })
+
+      it('should flag blacklisted and OFAC-listed accounts only', async function () {
+        expect(await treasury.isSanctioned(blacklisted)).to.equal(true)
+        expect(await treasury.isSanctioned(OFAC_LISTED)).to.equal(true)
+        expect(await treasury.isSanctioned(user1.address)).to.equal(false)
+      })
+
+      it('should not mint PeggedToken to a sanctioned receiver', async function () {
+        const amount = units(first, '100')
+        await erc20[first.symbol].connect(user1).approve(gateway.address, amount)
+        for (const receiver of [blacklisted, OFAC_LISTED]) {
+          await expect(gateway.connect(user1).deposit(first.address, amount, 0, receiver))
+            .to.be.revertedWithCustomError(treasury, 'Sanctioned')
+            .withArgs(receiver)
+        }
+      })
+
+      it('should not stake for or move shares to a sanctioned account', async function () {
+        const amount = pegged('100')
+        await erc20[first.symbol].connect(user1).approve(gateway.address, units(first, '200'))
+        await gateway.connect(user1).deposit(first.address, units(first, '200'), 0, user1.address)
+        await peggedToken.connect(user1).approve(stakingVault.address, amount.mul(2))
+
+        expect(await stakingVault.maxDeposit(OFAC_LISTED)).to.equal(0)
+        // maxDeposit is 0 for a sanctioned receiver, so ERC-4626 rejects the deposit before minting
+        await expect(stakingVault.connect(user1).deposit(amount, OFAC_LISTED))
+          .to.be.revertedWithCustomError(stakingVault, 'ERC4626ExceededMaxDeposit')
+          .withArgs(OFAC_LISTED, amount, 0)
+
+        await stakingVault.connect(user1).deposit(amount, user1.address)
+        await expect(stakingVault.connect(user1).transfer(blacklisted, 1))
+          .to.be.revertedWithCustomError(treasury, 'Sanctioned')
+          .withArgs(blacklisted)
       })
     })
   })
