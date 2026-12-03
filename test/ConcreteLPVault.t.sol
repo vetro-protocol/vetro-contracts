@@ -308,21 +308,65 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         assertEq(vault.balanceOf(lp1), _shares);
     }
 
-    /// @dev After a loss the harvest is refused while shares are out, then recovers everything once they're gone
-    function test_buffer_recoveredAfterLossOnceEmpty() public {
+    /// @dev After a loss only Vetro's buffer is released, shares out or not: what covers the spoke's deficit stays
+    function test_buffer_releasedAfterLossKeepsSpokeDeficit() public {
         _depositCt(lp1, 1_000e6);
         _stakeToVault(50e18);
         ct.setRate(0.9e18);
+        assertEq(gateway.spokeSupply(address(spoke)) - spoke.reserve(), 100e18, "the spoke's deficit");
         vm.prank(vetroSafe);
-        vm.expectRevert(abi.encodeWithSelector(ConcreteLPVault.SpokeUndercollateralized.selector, 900e18, 1_000e18));
-        vault.releaseSurplus(type(uint256).max, vetroSafe);
+        (uint256 _released,) = vault.releaseSurplus(type(uint256).max, vetroSafe);
+        assertEq(_released, 50e18 - 1e12, "Vetro's buffer less the rounding margin");
+        assertEq(svusd.balanceOf(address(vault)), 1_000e18 + 1e12, "900 the shares require, 100 the deficit");
 
         assertEq(_redeemAllToCt(lp1), 1_000e6);
-        uint256 _left = svusd.balanceOf(address(vault));
-        assertGe(_left, 150e18, "900 needed of 1050");
         vm.prank(vetroSafe);
-        (uint256 _swept,) = vault.releaseSurplus(type(uint256).max, vetroSafe);
-        assertEq(_swept, _left, "all of it once no shares are left");
+        (_released,) = vault.releaseSurplus(type(uint256).max, vetroSafe);
+        assertEq(_released, 1e12, "the rounding margin, once no shares are left");
+        assertEq(svusd.balanceOf(address(vault)), 100e18, "the deficit stays");
+    }
+
+    /// @dev The spoke's deficit is in VUSD and the stake in sVUSD: with sVUSD above 1 the release still leaves the
+    /// shares' requirement plus the deficit, in VUSD, and the LP exits one to one once ctDefiUSDT recovers
+    function test_buffer_releasedAfterLossKeepsSpokeDeficitAtSVusdPrice() public {
+        _coreDeposit(alice, 1_000e6);
+        vm.startPrank(alice);
+        vusd.approve(address(svusd), type(uint256).max);
+        svusd.deposit(1_000e18, alice);
+        vm.stopPrank();
+        _depositCt(lp1, 1_000e6);
+        _drip(100e18);
+        assertApproxEqAbs(svusd.previewRedeem(1e18), 1.05e18, 1, "2,000 staked, 100 dripped");
+
+        ct.setRate(0.9e18);
+        uint256 _spokeDeficit = gateway.spokeSupply(address(spoke)) - spoke.reserve();
+        assertEq(_spokeDeficit, 100e18);
+        vm.prank(vetroSafe);
+        (, uint256 _vusdOut) = vault.releaseSurplus(type(uint256).max, vetroSafe);
+        assertApproxEqAbs(_vusdOut, 50e18, 2e12, "the drip above the 1,000 the spoke needs");
+        assertGe(svusd.previewRedeem(svusd.balanceOf(address(vault))), 900e18 + _spokeDeficit, "shares and deficit");
+
+        ct.setRate(1e18);
+        assertEq(_redeemAllToCt(lp1), 1_000e6);
+    }
+
+    /// @dev Headroom is the stake above what the shares require plus the margin: the surplus while the spoke is
+    /// healthy, the surplus plus what covers the spoke's deficit after a loss, and 0 while short
+    function test_headroom_relatesToSurplusAndDeficit() public {
+        _depositCt(lp1, 1_000e6);
+        _stakeToVault(50e18);
+        assertEq(vault.headroomSVusd(), 50e18 - 1e12, "above the shares' 1,000, less the margin");
+        assertEq(vault.headroomSVusd(), vault.surplusSVusd());
+
+        ct.setRate(0.9e18);
+        uint256 _cover = svusd.previewWithdraw(gateway.spokeSupply(address(spoke)) - spoke.reserve());
+        assertEq(_cover, 100e18);
+        assertEq(vault.headroomSVusd(), 150e18 - 1e12, "above the shares' 900");
+        assertEq(vault.headroomSVusd(), vault.surplusSVusd() + _cover, "the deficit's cover counts as headroom");
+
+        ct.setRate(1.2e18); // ctDefiUSDT earned more than the stake holds
+        assertEq(vault.headroomSVusd(), 0);
+        assertGt(vault.deficitSVusd(), 0);
     }
 
     /*/////////////////////////////////////////////////////////////
@@ -427,7 +471,7 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
     /// @dev Concrete's share price unreadable: nothing is valued or paid until it is readable again
     function test_emergency_refusedWhilePriceUnreadable() public {
         _depositCt(lp1, 1_000e6);
-        vm.mockCallRevert(address(ct), abi.encodeWithSelector(ct.convertToAssets.selector), "paused");
+        vm.mockCallRevert(address(ct), abi.encodeWithSelector(ct.previewRedeem.selector), "paused");
         vm.expectRevert(bytes("paused"));
         vault.totalAssets();
         vm.expectRevert(bytes("paused"));
@@ -606,7 +650,7 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
     /// @dev Concrete's share price unreadable: the max functions return 0 instead of reverting
     function test_reads_priceUnreadableMaxZero() public {
         _depositCt(lp1, 1_000e6);
-        vm.mockCallRevert(address(ct), abi.encodeWithSelector(ct.convertToAssets.selector), "paused");
+        vm.mockCallRevert(address(ct), abi.encodeWithSelector(ct.previewRedeem.selector), "paused");
         assertEq(vault.maxRedeem(lp1), 0);
         assertEq(vault.maxWithdraw(lp1), 0);
         assertEq(vault.maxDeposit(lp1), 0);
@@ -675,7 +719,7 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
                             LOSS
     /////////////////////////////////////////////////////////////*/
 
-    function test_loss_depositsRefusedAndNoRelease() public {
+    function test_loss_depositsRefusedAndLossNotReleased() public {
         _depositCt(lp1, 1_000e6);
         ct.setRate(0.9e18);
         assertEq(vault.maxDeposit(lp2), 0);
@@ -687,9 +731,11 @@ contract ConcreteLPVaultTest is ConcreteLPVaultBase {
         vault.deposit(1e6, lp2);
         vm.stopPrank();
 
+        // The shares now need 900, but the other 100 covers the spoke's deficit
+        assertEq(vault.surplusSVusd(), 0);
         vm.prank(vetroSafe);
-        vm.expectRevert(abi.encodeWithSelector(ConcreteLPVault.SpokeUndercollateralized.selector, 900e18, 1_000e18));
-        vault.releaseSurplus(type(uint256).max, vetroSafe);
+        (uint256 _released,) = vault.releaseSurplus(type(uint256).max, vetroSafe);
+        assertEq(_released, 0);
 
         assertEq(_redeemAllToCt(lp1), 1_000e6, "the vault's own sVUSD still buys its ct back");
     }

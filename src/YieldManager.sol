@@ -210,7 +210,7 @@ contract YieldManager is ReentrancyGuardTransient {
     /**
      * @notice KEEPER_ROLE: `harvestBatch`, then `rebalanceLpVault`, then one `distribute`
      * @dev Rebalancing first funds the LP vault before the drip takes the buffer. Reverts where `rebalanceLpVault`
-     * does (Concrete's share price unreadable, a release during a ctDefiUSDT loss): use `harvestAndDistribute` then.
+     * does (Concrete's share price unreadable): use `harvestAndDistribute` then.
      * @param sources_ `address(0)` for the core, else registered spokes
      * @param amounts_ Most to harvest from each source, matching `sources_`; `type(uint256).max` for all of it
      * @param distributeAmount_ Max pegged tokens to send to the YieldDistributor, nonzero
@@ -237,8 +237,9 @@ contract YieldManager is ReentrancyGuardTransient {
     /**
      * @notice KEEPER_ROLE: Bring the LP vault's sVUSD to what its shares require plus its buffer, staking the
      * difference from this contract's buffer or releasing the surplus into it
-     * @dev A top-up is limited by the buffer. No-op while the vault's spoke is shut down. Reverts while Concrete's
-     * share price is unreadable, and on a release while the spoke is in a loss (the vault refuses it).
+     * @dev A top-up is limited by the buffer. No-op while the vault's spoke is shut down, unless the vault is empty.
+     * Reverts while Concrete's share price is unreadable. After a Concrete loss only the stake above what covers the
+     * spoke's deficit is released.
      * @return Pegged tokens the LP vault moved into the buffer: positive released into it, negative staked from it
      */
     function rebalanceLpVault() external nonReentrant onlyRole(KEEPER_ROLE) returns (int256) {
@@ -348,18 +349,27 @@ contract YieldManager is ReentrancyGuardTransient {
     }
 
     /**
-     * @notice sVUSD `rebalanceLpVault` moves out of the LP vault now, to bring its surplus to `lpVaultBufferBps` of
-     * what its shares require: positive releases the surplus above that target, negative tops it up (its deficit plus
-     * that target)
+     * @notice sVUSD `rebalanceLpVault` moves out of the LP vault now, keeping `lpVaultBufferBps` of what its shares
+     * require as a target: positive releases the surplus above that target, negative tops the stake up to what the
+     * shares require plus that target
      * @dev 0 while no LP vault is set or its spoke is shut down (its exits and release are closed, so a top-up would
-     * sit idle there). A top-up is not limited by the buffer here.
+     * sit idle there). An empty vault needs no exits or top-up, so its surplus is released even then. After a Concrete
+     * loss the stake covering the spoke's deficit is never released but counts as cover for exits, so it is not topped
+     * up either: between the two nothing moves. A top-up is not limited by the buffer here.
      */
     function previewRebalanceLpVault() public view returns (int256) {
         IConcreteLPVault _vault = lpVault;
-        if (address(_vault) == address(0) || ISpoke(_vault.spoke()).shutdown()) return 0;
+        if (address(_vault) == address(0)) return 0;
+        if (IERC20(address(_vault)).totalSupply() == 0) return _vault.surplusSVusd().toInt256();
+        if (ISpoke(_vault.spoke()).shutdown()) return 0;
         uint256 _target = Math.mulDiv(_vault.requiredSVusd(), lpVaultBufferBps, MAX_BPS);
-        // The vault is either short (deficit) or covered (surplus), never both
-        return _vault.surplusSVusd().toInt256() - _vault.deficitSVusd().toInt256() - _target.toInt256();
+        // The surplus is above what the shares require and what covers the spoke's deficit
+        uint256 _surplus = _vault.surplusSVusd();
+        if (_surplus > _target) return (_surplus - _target).toInt256();
+        // The headroom includes what covers the spoke's deficit (exits can use it), so a top-up does not fund that
+        uint256 _topUp = _target + _vault.deficitSVusd();
+        uint256 _headroom = _vault.headroomSVusd();
+        return _topUp > _headroom ? -(_topUp - _headroom).toInt256() : int256(0);
     }
 
     /// @notice Returns the treasury

@@ -28,8 +28,8 @@ import {ITreasury} from "./interfaces/ITreasury.sol";
  * which runs at the lowest source's rate. The YieldManager rebalances the gap from its buffer:
  * - ctDefiUSDT earned more: it stakes sVUSD to the vault (`deficitSVusd` is what is missing), keeping about a week's
  *   gap ahead so exits stay open between rebalances
- * - sVUSD earned more: `releaseSurplus` unstakes the stake above what the shares require and sends the VUSD to the
- *   YieldManager, which drips it again
+ * - sVUSD earned more: `releaseSurplus` unstakes the stake above what the shares require and what covers the
+ *   spoke's deficit, and sends the VUSD to the YieldManager, which drips it again
  * Concrete LPs get exactly ctDefiUSDT's yield, never less, and the surplus goes back, so core stakers keep theirs.
  *
  * WHILE SHORT
@@ -109,7 +109,6 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
     error RedeemableIsLessThanMinimum(uint256 assetsOut, uint256 minAssetsOut);
     error SharesNotBacked(uint256 shares, uint256 backing);
     error SpokeIsShutdown();
-    error SpokeUndercollateralized(uint256 reserve, uint256 supply);
 
     /*/////////////////////////////////////////////////////////////
                             EVENTS
@@ -218,8 +217,8 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
      * @notice Restricted (the YieldManager): unstake up to `max_` of the stake above what the shares require and send
      * the VUSD to `receiver_`, to be dripped to sVUSD stakers again
      * @dev `max_` leaves Vetro's buffer in the vault. Refused while shares are out and the spoke is shut down (its rate
-     * is not trusted) or worth less than its supply (a dip makes the shares look cheaper in sVUSD, and the surplus is
-     * needed again once the price recovers). With no shares left all of the stake is surplus.
+     * is not trusted). What covers the spoke's deficit is never released: after a dip the shares look cheaper in
+     * sVUSD and that part is needed again once the price recovers, or backs nothing if it never does.
      * @param max_ Most sVUSD to unstake
      * @param receiver_ Receiver of the VUSD
      * @return _released sVUSD unstaked
@@ -233,7 +232,7 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
     {
         if (receiver_ == address(0)) revert AddressIsZero();
         ConcreteLPVaultStorage storage $ = _getStorage();
-        if (totalSupply() != 0) _checkSpokeHealthy($);
+        if (totalSupply() != 0 && $.spoke.shutdown()) revert SpokeIsShutdown();
         _released = Math.min(surplusSVusd(), max_);
         if (_released != 0) {
             _vusdOut = $.sVusd.redeem(_released, receiver_, address(this));
@@ -265,6 +264,14 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
     /// @notice Wallets allowed to deposit and hold shares
     function getWhitelist() external view returns (address[] memory) {
         return _getStorage().whitelist.values();
+    }
+
+    /// @notice sVUSD the stake holds above what the shares require, plus a rounding margin; 0 when short. Includes what
+    /// covers the spoke's deficit, which exits can use too.
+    function headroomSVusd() external view returns (uint256) {
+        uint256 _balance = _sVusdBalance();
+        uint256 _requiredWithMargin = requiredSVusd() + ROUNDING_MARGIN;
+        return _balance > _requiredWithMargin ? _balance - _requiredWithMargin : 0;
     }
 
     /// @notice Whether a wallet may deposit and hold shares
@@ -300,11 +307,14 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
         return _assetsToSVusd(totalSupply(), _getStorage().spoke.sharePrice());
     }
 
-    /// @notice sVUSD above what the shares require, less a rounding margin while shares are out; 0 when short
+    /// @notice sVUSD above what the shares require (plus a rounding margin while shares are out) and what covers the
+    /// spoke's deficit; 0 when short. After a Concrete loss the part covering the deficit stays here, so the loss is
+    /// not dripped to stakers. Reverts while Concrete's share price is unreadable.
     function surplusSVusd() public view returns (uint256) {
         uint256 _balance = _sVusdBalance();
-        uint256 _required = totalSupply() == 0 ? 0 : requiredSVusd() + ROUNDING_MARGIN;
-        return _balance > _required ? _balance - _required : 0;
+        uint256 _kept = _spokeDeficitSVusd();
+        if (totalSupply() != 0) _kept += requiredSVusd() + ROUNDING_MARGIN;
+        return _balance > _kept ? _balance - _kept : 0;
     }
 
     /*/////////////////////////////////////////////////////////////
@@ -465,15 +475,6 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
         return $.sVusd.previewWithdraw(assets_.mulDiv(price_, $.assetUnit, Math.Rounding.Ceil));
     }
 
-    /// @dev Reverts while the spoke is shut down or worth less than its supply
-    function _checkSpokeHealthy(ConcreteLPVaultStorage storage $) private view {
-        IConcreteSpoke _spoke = $.spoke;
-        if (_spoke.shutdown()) revert SpokeIsShutdown();
-        uint256 _reserve = _spoke.reserve();
-        uint256 _supply = _spokeSupply(_spoke);
-        if (_reserve < _supply) revert SpokeUndercollateralized(_reserve, _supply);
-    }
-
     /**
      * @dev Shares `emergencyWithdraw` burns of `shares_`, the sVUSD it unstakes for them and the ctDefiUSDT the spoke
      * pays for it: their pro rata part of the stake, capped at one ctDefiUSDT per share and at what the spoke can pay
@@ -548,6 +549,15 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
         IConcreteSpoke _spoke = $.spoke;
         uint256 _held = IERC20(asset()).balanceOf(address(_spoke));
         return Math.min(_spokeSupply(_spoke), _held.mulDiv(price_, $.assetUnit));
+    }
+
+    /// @dev sVUSD worth the VUSD the spoke has minted beyond what its ctDefiUSDT is worth, rounded up; 0 while healthy
+    function _spokeDeficitSVusd() private view returns (uint256) {
+        ConcreteLPVaultStorage storage $ = _getStorage();
+        IConcreteSpoke _spoke = $.spoke;
+        uint256 _supply = _spokeSupply(_spoke);
+        uint256 _reserve = _spoke.reserve();
+        return _supply > _reserve ? $.sVusd.previewWithdraw(_supply - _reserve) : 0;
     }
 
     /**

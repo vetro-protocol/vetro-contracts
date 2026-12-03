@@ -808,6 +808,21 @@ contract ConcreteSpokeTest is ConcreteSpokeBase {
         assertEq(_harvest(address(spoke)), 0, "nothing left to harvest");
     }
 
+    /// @dev With Concrete's fees pending, the harvest takes only the yield net of them, so the reserve still covers
+    /// the supply once Concrete mints its fee shares
+    function test_harvest_netOfConcretePendingFees() public {
+        _mint(lp1, 1_000e6);
+        ct.setRate(1.1e18);
+        ct.setPendingFee(0.02e18);
+        assertEq(spoke.sharePrice(), 1.08e18);
+        assertEq(_harvest(address(spoke)), 80e18, "not the 100 convertToAssets shows");
+
+        ct.accrueFees();
+        assertEq(spoke.reserve(), gateway.spokeSupply(address(spoke)), "still covered after the fee accrual");
+        assertGt(spoke.maxMint(), 0);
+        assertEq(_redeem(lp1, 1_000e18), 925_925925, "at the price net of fees");
+    }
+
     function test_harvest_upToAmount() public {
         _mint(lp1, 1_000e6);
         ct.setRate(1.1e18);
@@ -906,7 +921,7 @@ contract ConcreteSpokeTest is ConcreteSpokeBase {
         deal(address(usdt), address(treasury), usdt.balanceOf(address(treasury)) + 10e6);
         ct.setRate(1.1e18);
 
-        vm.mockCallRevert(address(ct), abi.encodeWithSelector(MockRateVault.convertToAssets.selector), "paused");
+        vm.mockCallRevert(address(ct), abi.encodeWithSelector(MockRateVault.previewRedeem.selector), "paused");
         vm.prank(umm);
         vm.expectRevert("paused");
         gateway.harvest(address(spoke), umm, type(uint256).max);
@@ -1158,7 +1173,7 @@ contract ConcreteSpokeTest is ConcreteSpokeBase {
     function test_sharePriceReverting_spokeStopsCoreLive() public {
         _coreDeposit(alice, 1_000e6);
         _mint(lp1, 1_000e6);
-        vm.mockCallRevert(address(ct), abi.encodeWithSelector(MockRateVault.convertToAssets.selector), "");
+        vm.mockCallRevert(address(ct), abi.encodeWithSelector(MockRateVault.previewRedeem.selector), "");
 
         assertEq(spoke.maxMint(), 0);
         assertEq(spoke.maxRedeem(lp1), 0, "exit view agrees with the reverting redeem");
