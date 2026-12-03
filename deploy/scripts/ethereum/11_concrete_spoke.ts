@@ -16,7 +16,7 @@ const {log} = console
  *
  * Queues for the Safe: `addSpoke`, the spoke's mint limit once `SpokeConfig.ctDefiUSDT.mintLimit` is set,
  * and the spoke on sVUSD's instant withdraw whitelist (its staked exit unstakes as the spoke). The AccessManager
- * roles (whitelist, shutdown, force exits) are set up on the AccessManager, not here (docs/OPERATIONS.md
+ * roles (whitelist, shutdown, sweep) are set up on the AccessManager, not here (docs/OPERATIONS.md
  * 8.2). The AccessManager must have code and the Safe as its admin; on localhost `ACCESS_MANAGER` overrides the
  * configured one for a fork rehearsal.
  *

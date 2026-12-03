@@ -50,7 +50,8 @@ import {ITreasury} from "./interfaces/ITreasury.sol";
  *
  * WHITELIST
  * @dev Only whitelisted wallets deposit, receive or hold shares, and shares move only between whitelisted wallets.
- * Exits need no whitelist: a wallet removed from the whitelist can still redeem what it holds.
+ * Exits need no whitelist: a wallet removed from the whitelist can still redeem what it holds, and Concrete can
+ * `forceRedeem` it.
  * `mint` is not supported (its max is 0): use `deposit`.
  *
  * SANCTIONS
@@ -63,8 +64,11 @@ import {ITreasury} from "./interfaces/ITreasury.sol";
  * (the vault unstakes the surplus itself).
  *
  * ROLES (AccessManager)
- * @dev `setWhitelisted` (delayed) and `releaseSurplus` are `restricted`. Only the YieldManager may hold the
- * `releaseSurplus` role: the caller names the receiver, and the YieldManager names itself.
+ * @dev Every `restricted` function is permissioned in the AccessManager:
+ * - `setWhitelisted`: behind a delay.
+ * - `forceRedeem`: Concrete, no delay. It pays only the LP's own wallet, at one ctDefiUSDT per share.
+ * - `releaseSurplus`: only the YieldManager may hold it: the caller names the receiver, and the YieldManager names
+ *   itself.
  */
 contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedUpgradeable, ReentrancyGuardTransient {
     using SafeERC20 for IERC20;
@@ -102,6 +106,7 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
     error AmountIsZero();
     error NotSupported();
     error NotWhitelisted(address account);
+    error RedeemableIsLessThanMinimum(uint256 assetsOut, uint256 minAssetsOut);
     error SharesNotBacked(uint256 shares, uint256 backing);
     error SpokeIsShutdown();
     error SpokeUndercollateralized(uint256 reserve, uint256 supply);
@@ -118,6 +123,7 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
         uint256 sVusdIn,
         uint256 assetsOut
     );
+    event ForceRedeemed(address indexed caller, address indexed account, uint256 shares, uint256 assetsOut);
     event SurplusReleased(address indexed receiver, uint256 sVusdIn, uint256 peggedTokenOut);
     event WhitelistUpdated(address indexed account, bool status);
 
@@ -182,6 +188,30 @@ contract ConcreteLPVault is IConcreteLPVault, ERC4626Upgradeable, AccessManagedU
         _assetsOut = _exit(msg.sender, receiver_, owner_, _shares, _sVusdIn, _assetsOut);
 
         emit EmergencyWithdrawn(msg.sender, receiver_, owner_, _shares, _sVusdIn, _assetsOut);
+    }
+
+    /**
+     * @notice Restricted (Concrete): redeem an LP's shares, paid to the LP's own wallet
+     * @dev Burns without an allowance. Open and capped where `redeem` is (`maxRedeem`), at one ctDefiUSDT per share,
+     * so it is closed while the vault is short: Concrete can't force a haircut on an LP. The LP needs no whitelist.
+     * @param account_ LP to exit
+     * @param shares_ Shares to burn from the LP
+     * @param minAssetsOut_ Minimum ctDefiUSDT to pay
+     * @return _assetsOut ctDefiUSDT paid to the LP
+     */
+    function forceRedeem(address account_, uint256 shares_, uint256 minAssetsOut_)
+        external
+        restricted
+        returns (uint256 _assetsOut)
+    {
+        uint256 _max = maxRedeem(account_);
+        if (shares_ > _max) revert ERC4626ExceededMaxRedeem(account_, shares_, _max);
+        _assetsOut = previewRedeem(shares_);
+        if (_assetsOut < minAssetsOut_) revert RedeemableIsLessThanMinimum(_assetsOut, minAssetsOut_);
+        // The LP as caller, so no allowance is spent; `_withdraw` guards reentrancy
+        _withdraw(account_, account_, account_, _assetsOut, shares_);
+
+        emit ForceRedeemed(msg.sender, account_, shares_, _assetsOut);
     }
 
     /**

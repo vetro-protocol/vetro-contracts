@@ -31,7 +31,7 @@ struct HandlerEnv {
 }
 
 /// @notice Random spoke and core flows side by side over two spokes: LP mints to VUSD and to sVUSD, redeems from VUSD
-/// and from sVUSD, force exits from both, mint stops (limit 0) and shutdowns, core mints and redeems (including spoke
+/// and from sVUSD, mint stops (limit 0) and shutdowns, core mints and redeems (including spoke
 /// VUSD sent to the core), AMO mints and burns, harvests, transfers, share rate steps and jumps, a spoke's share rate
 /// reverting (Concrete paused), core yield, share donations, the USDT feed moving off par or going stale, time passing.
 /// One actor is not whitelisted on the spokes.
@@ -172,46 +172,6 @@ contract ConcreteSpokeHandler is Test {
             if (_payable) ghost_livenessFailures++;
         }
         vm.stopPrank();
-    }
-
-    function forceRedeem(uint256 spokeSeed_, uint256 actorSeed_, uint256 amount_) external {
-        uint256 _i = spokeSeed_ % SPOKE_COUNT;
-        address _lp = lps[actorSeed_ % lps.length];
-        uint256 _max = Math.min(vusd.balanceOf(_lp), gateway.spokeSupply(address(spokes[_i])));
-        if (_max == 0) return;
-        amount_ = bound(amount_, 1, _max);
-        bool _mustRevert = !spokes[_i].isWhitelisted(_lp) || spokes[_i].shutdown();
-        bool _payable = !_mustRevert && _spokePays(_i, amount_);
-        vm.prank(concrete);
-        try spokes[_i].forceRedeem(_lp, amount_, 0) {
-            ghost_spokeBurned[_i] += amount_;
-            if (_mustRevert) ghost_unexpectedSuccesses++;
-        } catch {
-            if (_payable) ghost_livenessFailures++;
-        }
-    }
-
-    function forceUnstakeAndRedeem(uint256 spokeSeed_, uint256 actorSeed_, uint256 shares_) external {
-        uint256 _i = spokeSeed_ % SPOKE_COUNT;
-        address _lp = lps[actorSeed_ % lps.length];
-        uint256 _balance = svusd.balanceOf(_lp);
-        if (_balance == 0) return;
-        shares_ = bound(shares_, 1, _balance);
-        uint256 _peggedTokenIn = svusd.previewRedeem(shares_);
-        bool _mustRevert = !spokes[_i].isWhitelisted(_lp) || spokes[_i].shutdown();
-        bool _payable = !_mustRevert && _peggedTokenIn > 0 && _peggedTokenIn <= gateway.spokeSupply(address(spokes[_i]))
-            && _spokePays(_i, _peggedTokenIn);
-        // The LP keeps an sVUSD allowance to the spoke under its agreement
-        vm.prank(_lp);
-        svusd.approve(address(spokes[_i]), shares_);
-        uint256 _totalBefore = vusd.totalSupply();
-        vm.prank(concrete);
-        try spokes[_i].forceUnstakeAndRedeem(_lp, shares_, 0) {
-            ghost_spokeBurned[_i] += _totalBefore - vusd.totalSupply();
-            if (_mustRevert) ghost_unexpectedSuccesses++;
-        } catch {
-            if (_payable) ghost_livenessFailures++;
-        }
     }
 
     /// @dev Vetro stops a spoke's mints by lowering its Gateway limit to 0, and reopens them

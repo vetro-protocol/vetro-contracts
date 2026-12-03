@@ -168,7 +168,7 @@ export const YieldManagerConfig = {
 // =============================================================================
 
 // One isolated spoke per yield-bearing collateral, each its own entry point. Its restricted functions are permissioned
-// by `accessManager` (whitelist behind a delay, shutdown and force exits for Concrete); the
+// by `accessManager` (whitelist behind a delay, shutdown and sweep for Concrete); the
 // script skips until it is set. The Gateway admin sets `mintLimit`; 0 leaves the Gateway's as it is, and a new spoke
 // takes no mints until one is set.
 export const SpokeConfig = {
