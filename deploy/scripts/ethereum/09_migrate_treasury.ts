@@ -1,6 +1,6 @@
 import {DeployFunction} from 'hardhat-deploy/types'
 import {HardhatRuntimeEnvironment} from 'hardhat/types'
-import {ContractAliases} from '../../helpers'
+import {ContractAliases, UpgradableContracts} from '../../helpers'
 import {migrateTreasuryIfRequested} from '../../helpers/treasury-migration'
 import {gatewaySetup} from './02_gateway'
 
@@ -15,7 +15,12 @@ const {PeggedToken, Treasury} = ContractAliases
  * deploy/helpers/treasury-migration.ts.
  */
 const func: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
-  await migrateTreasuryIfRequested(hre, {peggedTokenAlias: PeggedToken, treasuryAlias: Treasury, gateway: gatewaySetup})
+  await migrateTreasuryIfRequested(hre, {
+    peggedTokenAlias: PeggedToken,
+    treasuryAlias: Treasury,
+    gateway: gatewaySetup,
+    stakingVault: UpgradableContracts.StakingVault,
+  })
 }
 
 // No `dependencies`: running them would redeploy drifted contracts; it reads the artifacts.
