@@ -21,8 +21,10 @@ import {ITreasury} from "./interfaces/ITreasury.sol";
 
 /**
  * @title ConcreteSpoke - Concrete LPs' isolated reserve, holding ctDefiUSDT
- * @notice The entry point for whitelisted Concrete LPs: ctDefiUSDT in, VUSD or sVUSD out, and back. The shares stay
- * here and back only the VUSD minted through this spoke; the Gateway caps that supply and mints and burns it.
+ * @notice The entry point for LP vaults (ConcreteLPVault), the only wallets on its whitelist: ctDefiUSDT in, VUSD or
+ * sVUSD out, and back. Vault shares are counted in ctDefiUSDT; a wallet holding this spoke's VUSD directly could mint
+ * before a known loss report and redeem at par after it. The shares stay here and back only the VUSD minted through
+ * this spoke; the Gateway caps that supply and mints and burns it.
  *
  * PRICING
  * @dev 1:1 both ways: 1 VUSD is 1 USDT worth of ctDefiUSDT at Concrete's share price (`previewRedeem`), USDT counted

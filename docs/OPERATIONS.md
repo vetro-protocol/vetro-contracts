@@ -200,7 +200,8 @@ Gateway.harvestable(address source_)
 - `source_` is `address(0)` for the core (`Treasury.reserve()` above `Gateway.coreSupply()`) or a registered spoke
   (its `reserve()` above its `Gateway.spokeSupply`, and the yield joins that supply)
 - `amount_` is a cap: `type(uint256).max` takes all of it. Harvesting less leaves a margin in a spoke against a
-  negative share rate report, which would otherwise stop its mints until the rate recovers
+  negative share rate report, which would otherwise stop its mints until the rate recovers. Not for a spoke behind an
+  LP vault: harvest it all (8.4)
 - Not bound by the mint limits, but counts against them: core yield uses `mintLimit` room, and a spoke's supply can
   grow past its limit
 - A shut down spoke harvests 0
@@ -497,10 +498,9 @@ stopped through the AccessManager without a delay only when it is configured as 
 - `setShutdown`: a Concrete role, no delay
 - `sweep`: a Concrete role, delay at Concrete's choice. It sends any token other than ctDefiUSDT at any time, and
   ctDefiUSDT only once the Gateway no longer lists the spoke (8.3)
-- `ConcreteLPVault.forceRedeem`: a Concrete role, no delay. It redeems an LP's vault shares to the LP's own wallet, at
-  one ctDefiUSDT per share and only while a normal redeem is open
+- The LP vault's functions: 8.4
 - Grant delay of at least D on the Concrete and whitelist roles
-- Target admin delay of at least D on the spoke
+- Target admin delay of at least D on the spoke and the LP vault
 - An execution delay on the AccessManager admin, so grants, revokes and role admin changes wait too
 - Raising a grant or target admin delay from 0 only takes effect after the AccessManager's 5-day `minSetback`:
   whitelist no LP until the getters show the new delays on chain
@@ -512,12 +512,72 @@ instant withdraw whitelist (7.2, sVUSD exit only).
 #### 8.3 Retiring a Spoke
 
 1. Lower its Gateway limit to 0, which stops its mints, and harvest its yield (2.3), which joins its supply
-2. Have a whitelisted LP redeem the spoke's remaining `Gateway.spokeSupply` through the spoke in one call (not
-   possible while it is shut down). A remainder worth less than one share unit cannot be redeemed on its own: reopen
-   mints, have an LP mint, then redeem the whole supply in one call
-3. `Gateway.removeSpoke(spoke)`
-4. Concrete sweeps the shares left in the spoke (rounding remainders and yield since the last harvest) with
-   `ConcreteSpoke.sweep(ctDefiUSDT, receiver)`
+2. With an LP vault on the spoke, its LPs exit first. Harvest the spoke in full right before the last exits: they burn
+   VUSD within the spoke's supply, so yield not harvested holds the last shares back. Go on only once
+   `ConcreteLPVault.totalSupply()` is 0; the next rebalance then releases the vault's sVUSD (8.4)
+3. Have a whitelisted wallet redeem the spoke's remaining `Gateway.spokeSupply` through the spoke in one call (not
+   possible while it is shut down). The whitelist holds only LP vaults (8.4), so whitelist a Vetro wallet for this
+   step, behind the whitelist delay, and remove it after. A remainder worth less than one share unit cannot be
+   redeemed on its own: reopen mints, have that wallet mint, then redeem the whole supply in one call
+4. `Gateway.removeSpoke(spoke)`, only once its LP vault has no shares
+5. Concrete sweeps the shares left in the spoke (rounding remainders and yield since the last harvest) with
+   `ConcreteSpoke.sweep(ctDefiUSDT, receiver)`. Never while its LP vault has shares: the sweep takes the ctDefiUSDT
+   behind them
+
+#### 8.4 Concrete LP Vault
+
+`ConcreteLPVault` (CsVUSD) pools whitelisted Concrete LPs: one share per ctDefiUSDT deposited, staked through the
+spoke into sVUSD that the vault holds. The YieldManager keeps the stake level with what the shares need, so LPs get
+exactly ctDefiUSDT's yield. `12_concrete_lp_vault.ts` deploys it with the spoke's AccessManager and queues the sVUSD
+whitelist and `setLpVault` below.
+
+Setup:
+
+- Spoke whitelist (`ConcreteSpoke.setWhitelisted`, delayed): only LP vaults. A wallet minting at the spoke holds
+  VUSD, so it can mint before a known Concrete loss report and redeem after at par, taking the loss from the vault.
+  Vault shares are counted in ctDefiUSDT, so a vault LP cannot
+- StakingVault instant withdraw whitelist (7.2): the vault, next to the spoke; it unstakes its surplus itself
+- `YieldManager.setLpVault(vault, bufferBps)` (DEFAULT_ADMIN): `bufferBps` is the sVUSD kept above what the shares
+  need, about a week of the gap between ctDefiUSDT's rate and the drip (`SpokeConfig.ctDefiUSDT.lpVault`)
+- A one-time float in the YieldManager's buffer for the first week, since the vault's sVUSD earns nothing until the
+  first drip runs (about a week of ctDefiUSDT yield on the vault's TVL)
+- Vault whitelist (`ConcreteLPVault.setWhitelisted`): the LPs
+
+AccessManager (the spoke's, 8.2), with D the whitelist delay:
+
+- `setWhitelisted`: a whitelist role with execution delay D
+- `forceRedeem`: a Concrete role, no delay. It redeems an LP's shares to the LP's own wallet, at one ctDefiUSDT per
+  share and only while a normal redeem is open
+- `releaseSurplus(uint256,address)`: a role held only by the YieldManager, no execution delay. The caller names the
+  receiver, so no other account may hold it
+- Check each selector with `AccessManager.getTargetFunctionRole(vault, selector)`: an unmapped one falls back to the
+  admin role
+- Replacing the YieldManager: grant the `releaseSurplus` role to the new one, revoke it from the old one and call
+  `oldYieldManager.setLpVault(0, 0)`
+
+Weekly (YieldManager, KEEPER_ROLE):
+
+- `harvestRebalanceAndDistribute(sources, amounts, distributeAmount)` harvests, rebalances the vault, then drips at
+  the lowest source's rate. Harvest the ctDefiUSDT spoke in full every time (`type(uint256).max`, not the 2.3
+  margin): all its ctDefiUSDT is LP principal, and exits burn VUSD within the spoke's supply
+- `previewRebalanceLpVault()`: positive releases the vault's surplus into the buffer, negative tops it up from the
+  buffer, limited by what the buffer holds
+- While Concrete's share price cannot be read the batch reverts: run `harvestAndDistribute` without the spoke
+
+When Concrete is in trouble:
+
+- After a negative ctDefiUSDT report the spoke's reserve can fall below its supply. Deposits close, exits stay open at
+  one ctDefiUSDT per share, and a release keeps the sVUSD covering the spoke's deficit: only the stake above what the
+  shares needed before the loss comes out
+- The sVUSD covering the deficit stays in the vault until the deficit closes; releasing it earlier would drip
+  unbacked VUSD. ctDefiUSDT's own yield closes it as the price recovers. Concrete covers a loss that does not
+  recover by sending the spoke ctDefiUSDT worth the deficit: the reserve is back at the supply, and the cover becomes
+  surplus. Retiring the spoke (8.3) needs no deficit either: with the vault empty, Vetro can do the same, release the
+  cover and redeem the spoke's remaining supply with it, which returns the ctDefiUSDT sent
+- While the spoke is shut down, deposits and exits close and the rebalance moves nothing while shares are out. Once
+  the vault is empty its surplus is released, still less what covers a deficit
+- While the vault is short (ctDefiUSDT earned more than the stake and the buffer ran out), deposits and redeems close
+  until the next top-up. `emergencyWithdraw` stays open and pays the shares' pro rata part of the stake
 
 ---
 
