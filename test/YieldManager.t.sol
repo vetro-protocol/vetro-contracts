@@ -5,6 +5,7 @@ import {Test, Vm} from "forge-std/Test.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ERC1967Proxy} from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol";
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {Gateway} from "src/Gateway.sol";
 import {Treasury} from "src/Treasury.sol";
 import {deployTreasury} from "test/helpers/Deploy.sol";
@@ -121,7 +122,7 @@ contract YieldManagerTest is Test {
     function fillBuffer(uint256 tokenAmount) internal {
         createExcess(tokenAmount);
         vm.prank(keeper);
-        yieldManager.harvest(token, 0);
+        yieldManager.harvest(token, 0, type(uint256).max);
     }
 
     function distributeAt(uint256 aprBps) internal returns (uint256 amount) {
@@ -480,7 +481,7 @@ contract YieldManagerTest is Test {
 
         createExcess(1_000e6);
         vm.prank(keeper);
-        legacyManager.harvestAndDistribute(token, 0, MAX_PER_PERIOD);
+        legacyManager.harvestAndDistribute(token, 0, type(uint256).max, MAX_PER_PERIOD);
 
         skip(3 days); // accrued yield sits unpulled in the distributor
         uint256 headroom = legacyManager.maxDistribute();
@@ -525,7 +526,7 @@ contract YieldManagerTest is Test {
         vm.expectEmit();
         emit Harvested(token, 1_000e6, 1_000e18);
         vm.prank(keeper);
-        uint256 minted = yieldManager.harvest(token, 1_000e18);
+        uint256 minted = yieldManager.harvest(token, 1_000e18, type(uint256).max);
 
         assertEq(minted, 1_000e18, "minted amount mismatch");
         assertEq(yieldManager.buffer(), 1_000e18, "harvest should fill the buffer");
@@ -538,7 +539,7 @@ contract YieldManagerTest is Test {
     function test_harvest_nothingToHarvest() public {
         vm.recordLogs();
         vm.prank(keeper);
-        uint256 minted = yieldManager.harvest(token, 0);
+        uint256 minted = yieldManager.harvest(token, 0, type(uint256).max);
 
         assertEq(minted, 0, "nothing to harvest");
         assertEq(vm.getRecordedLogs().length, 0, "no-op harvest must not emit");
@@ -551,7 +552,7 @@ contract YieldManagerTest is Test {
         assertEq(IERC20(token).balanceOf(address(treasury)), 0, "excess should sit in the vault");
 
         vm.prank(keeper);
-        uint256 minted = yieldManager.harvest(token, 1_000e18);
+        uint256 minted = yieldManager.harvest(token, 1_000e18, type(uint256).max);
 
         assertEq(minted, 1_000e18, "minted amount mismatch");
         assertBackingInvariant();
@@ -563,24 +564,89 @@ contract YieldManagerTest is Test {
         createExcess(1_000e6);
 
         vm.prank(keeper);
-        yieldManager.harvest(token, 0);
+        yieldManager.harvest(token, 0, type(uint256).max);
         assertEq(treasury.netDeposited(token), INITIAL_DEPOSIT + 1_000e6);
         assertEq(treasury.maxDeposit(token), 0);
         assertBackingInvariant();
     }
 
-    function test_harvest_revertAtDepositCap() public {
-        // The yield stays in the Treasury until the cap is raised
+    function test_harvest_partialAtDepositCap() public {
+        // A full harvest would pass the cap, so it harvests only the room left and the rest stays as excess
+        treasury.updateDepositCap(token, INITIAL_DEPOSIT + 400e6);
+        createExcess(1_000e6);
+
+        vm.prank(keeper);
+        uint256 minted = yieldManager.harvest(token, 0, type(uint256).max);
+
+        assertEq(minted, 400e18, "harvest limited to the deposit cap");
+        assertEq(treasury.maxDeposit(token), 0, "cap is full");
+        assertEq(yieldManager.harvestable(), 600e18, "rest stays harvestable");
+        assertBackingInvariant();
+    }
+
+    function test_harvest_nothingAtDepositCap() public {
         treasury.updateDepositCap(token, INITIAL_DEPOSIT);
         createExcess(1_000e6);
 
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                Treasury.ExceededDepositCap.selector, token, INITIAL_DEPOSIT + 1_000e6, INITIAL_DEPOSIT
-            )
-        );
+        vm.recordLogs();
         vm.prank(keeper);
-        yieldManager.harvest(token, 0);
+        uint256 minted = yieldManager.harvest(token, 0, type(uint256).max);
+
+        assertEq(minted, 0, "no room under the cap");
+        assertEq(vm.getRecordedLogs().length, 0, "no-op harvest must not emit");
+        assertEq(yieldManager.harvestable(), 1_000e18, "excess stays in the treasury");
+    }
+
+    function test_harvest_partialAtMintLimit() public {
+        uint256 supply = peggedToken.totalSupply();
+        vm.prank(admin);
+        gateway.updateMintLimit(supply + 300e18);
+        createExcess(1_000e6);
+
+        vm.prank(keeper);
+        uint256 minted = yieldManager.harvest(token, 0, type(uint256).max);
+
+        assertEq(minted, 300e18, "harvest limited to the mint limit");
+        assertEq(gateway.maxMint(), 0, "mint limit is full");
+        assertEq(yieldManager.harvestable(), 700e18, "rest stays harvestable");
+        assertBackingInvariant();
+    }
+
+    function test_harvest_partialAtMaxAmount() public {
+        createExcess(1_000e6);
+
+        vm.prank(keeper);
+        uint256 minted = yieldManager.harvest(token, 250e18, 250e6);
+
+        assertEq(minted, 250e18, "harvest limited to maxAmount");
+        assertEq(yieldManager.harvestable(), 750e18, "rest stays harvestable");
+        assertBackingInvariant();
+    }
+
+    function test_harvest_zeroMaxAmount() public {
+        createExcess(1_000e6);
+
+        vm.prank(keeper);
+        assertEq(yieldManager.harvest(token, 0, 0), 0, "nothing harvested");
+        assertEq(yieldManager.harvestable(), 1_000e18, "excess stays in the treasury");
+    }
+
+    /// forge-config: default.fuzz.runs = 256
+    function testFuzz_harvest_neverExceedsCaps(uint256 cap_, uint256 limit_, uint256 maxAmount_) public {
+        cap_ = bound(cap_, 0, 2_000e6);
+        limit_ = bound(limit_, 0, 2_000e18);
+        treasury.updateDepositCap(token, INITIAL_DEPOSIT + cap_);
+        uint256 supply = peggedToken.totalSupply();
+        vm.prank(admin);
+        gateway.updateMintLimit(supply + limit_);
+        createExcess(1_000e6);
+
+        vm.prank(keeper);
+        uint256 minted = yieldManager.harvest(token, 0, maxAmount_);
+
+        uint256 expected = Math.min(Math.min(1_000e6, cap_), Math.min(limit_ / 1e12, maxAmount_));
+        assertEq(minted, expected * 1e12, "harvest is the smallest of excess, caps and maxAmount");
+        assertBackingInvariant();
     }
 
     function test_harvest_withMintFee() public {
@@ -588,7 +654,7 @@ contract YieldManagerTest is Test {
         createExcess(1_000e6);
 
         vm.prank(keeper);
-        uint256 minted = yieldManager.harvest(token, 995e18);
+        uint256 minted = yieldManager.harvest(token, 995e18, type(uint256).max);
 
         assertEq(minted, 995e18, "minted should be net of mint fee");
         // The fee remainder stays in the treasury as excess for the next cycle
@@ -603,7 +669,7 @@ contract YieldManagerTest is Test {
         // Repricing shrinks the whole reserve: excess = 101_000 * 0.995 - 100_000 = 495 pegged.
         // Harvest converts it back to ~497.49 tokens, which mint at price (pegBand = 0 => below pegFloor).
         vm.prank(keeper);
-        uint256 minted = yieldManager.harvest(token, 0);
+        uint256 minted = yieldManager.harvest(token, 0, type(uint256).max);
 
         assertApproxEqAbs(minted, 495e18, 1e12, "minted should be valued at price");
         assertBackingInvariant();
@@ -614,7 +680,7 @@ contract YieldManagerTest is Test {
         assertEq(yieldManager.harvestable(), 0, "an above-par tick is not yield");
 
         vm.prank(keeper);
-        uint256 minted = yieldManager.harvest(token, 0);
+        uint256 minted = yieldManager.harvest(token, 0, type(uint256).max);
 
         assertEq(minted, 0, "nothing to harvest");
         mockOracle.updatePrice(1e8);
@@ -628,7 +694,7 @@ contract YieldManagerTest is Test {
 
         // Harvest converts the 1_000 pegged excess at the par-capped price, which mints at par
         vm.prank(keeper);
-        uint256 minted = yieldManager.harvest(token, 1_000e18);
+        uint256 minted = yieldManager.harvest(token, 1_000e18, type(uint256).max);
 
         assertEq(minted, 1_000e18, "minted should equal the real excess");
         assertEq(yieldManager.harvestable(), 0, "excess should be fully harvested");
@@ -643,17 +709,17 @@ contract YieldManagerTest is Test {
         // Reserve is 101_000 * 0.98 = 98_980 against 100_000 backed, so there is nothing to harvest
         assertEq(yieldManager.harvestable(), 0);
         vm.prank(keeper);
-        assertEq(yieldManager.harvest(token, 0), 0);
+        assertEq(yieldManager.harvest(token, 0, type(uint256).max), 0);
     }
 
-    function test_harvest_revertIfPriceExceedsTolerance() public {
+    function test_harvest_nothingIfPriceExceedsTolerance() public {
         createExcess(5_000e6);
         mockOracle.updatePrice(0.98e8); // 2% below par, beyond the treasury's 1% priceTolerance
 
-        // Reserve is 105_000 * 0.98 = 102_900, and converting that excess into this token hits the circuit-breaker
+        // The Gateway cannot price a deposit of this token, so its maxDeposit is 0 and the excess stays
         vm.prank(keeper);
-        vm.expectRevert(abi.encodeWithSelector(Treasury.PriceExceedTolerance.selector, 0.98e8, 1.01e8, 0.99e8));
-        yieldManager.harvest(token, 0);
+        assertEq(yieldManager.harvest(token, 0, type(uint256).max), 0);
+        assertEq(IERC20(token).balanceOf(address(treasury)), 5_000e6, "excess stays in the treasury");
     }
 
     function test_harvest_revertIfMinOutTooHigh() public {
@@ -661,7 +727,7 @@ contract YieldManagerTest is Test {
 
         vm.prank(keeper);
         vm.expectRevert(abi.encodeWithSelector(Gateway.MintableIsLessThanMinimum.selector, 1_000e18, 1_000e18 + 1));
-        yieldManager.harvest(token, 1_000e18 + 1);
+        yieldManager.harvest(token, 1_000e18 + 1, type(uint256).max);
     }
 
     function test_harvest_revertIfNotKeeper() public {
@@ -670,7 +736,7 @@ contract YieldManagerTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(YieldManager.AccessControlUnauthorizedAccount.selector, alice, keeperRole)
         );
-        yieldManager.harvest(token, 0);
+        yieldManager.harvest(token, 0, type(uint256).max);
     }
 
     // --- harvestAndDistribute ---
@@ -679,7 +745,8 @@ contract YieldManagerTest is Test {
         createExcess(1_000e6);
 
         vm.prank(keeper);
-        (uint256 minted, uint256 distributed) = yieldManager.harvestAndDistribute(token, 1_000e18, TARGET_PER_PERIOD);
+        (uint256 minted, uint256 distributed) =
+            yieldManager.harvestAndDistribute(token, 1_000e18, type(uint256).max, TARGET_PER_PERIOD);
 
         assertEq(minted, 1_000e18, "minted mismatch");
         assertEq(distributed, TARGET_PER_PERIOD, "distributed mismatch");
@@ -691,7 +758,7 @@ contract YieldManagerTest is Test {
         fillBuffer(1_000e6);
 
         vm.prank(keeper);
-        (uint256 minted,) = yieldManager.harvestAndDistribute(token, 0, TARGET_PER_PERIOD);
+        (uint256 minted,) = yieldManager.harvestAndDistribute(token, 0, type(uint256).max, TARGET_PER_PERIOD);
 
         assertEq(minted, 0, "nothing to harvest");
         assertEq(yieldManager.buffer(), 1_000e18 - TARGET_PER_PERIOD, "buffer still pays out");
@@ -703,7 +770,8 @@ contract YieldManagerTest is Test {
         vm.expectEmit();
         emit Distributed(keeper, MAX_PER_PERIOD, 1_000e18 - MAX_PER_PERIOD);
         vm.prank(keeper);
-        (uint256 minted, uint256 distributed) = yieldManager.harvestAndDistribute(token, 0, MAX_PER_PERIOD + 1e18);
+        (uint256 minted, uint256 distributed) =
+            yieldManager.harvestAndDistribute(token, 0, type(uint256).max, MAX_PER_PERIOD + 1e18);
 
         assertEq(minted, 1_000e18, "harvest kept");
         assertEq(distributed, MAX_PER_PERIOD, "clamped to the cap");
@@ -716,7 +784,7 @@ contract YieldManagerTest is Test {
 
         vm.recordLogs();
         vm.prank(keeper);
-        (uint256 minted, uint256 distributed) = yieldManager.harvestAndDistribute(token, 0, 1e18);
+        (uint256 minted, uint256 distributed) = yieldManager.harvestAndDistribute(token, 0, type(uint256).max, 1e18);
 
         assertEq(minted, 1_000e18, "harvest kept");
         assertEq(distributed, 0, "no headroom left");
@@ -736,7 +804,7 @@ contract YieldManagerTest is Test {
         vm.expectEmit();
         emit Distributed(keeper, TARGET_PER_PERIOD, 1_100e18 - TARGET_PER_PERIOD);
         vm.prank(keeper);
-        yieldManager.harvestAndDistribute(token, 0, TARGET_PER_PERIOD);
+        yieldManager.harvestAndDistribute(token, 0, type(uint256).max, TARGET_PER_PERIOD);
     }
 
     function test_harvestAndDistribute_revertIfNotKeeper() public {
@@ -745,14 +813,14 @@ contract YieldManagerTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(YieldManager.AccessControlUnauthorizedAccount.selector, alice, keeperRole)
         );
-        yieldManager.harvestAndDistribute(token, 0, 1e18);
+        yieldManager.harvestAndDistribute(token, 0, type(uint256).max, 1e18);
     }
 
     function test_harvestAndDistribute_revertIfZeroAmount() public {
         createExcess(1_000e6);
         vm.prank(keeper);
         vm.expectRevert(YieldManager.AmountIsZero.selector);
-        yieldManager.harvestAndDistribute(token, 0, 0);
+        yieldManager.harvestAndDistribute(token, 0, type(uint256).max, 0);
     }
 
     // --- setters ---

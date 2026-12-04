@@ -193,10 +193,12 @@ Gateway.burnFromAMO(uint256 amount_)
 
 ```
 Treasury.harvest(address token_, address receiver_)
+Treasury.harvest(address token_, address receiver_, uint256 maxAmount_)
 ```
 
 - Withdraws excess reserves (reserve value - total VUSD supply) as profit
 - Only available when reserve exceeds backed supply
+- The 3-arg version withdraws at most `maxAmount_` (token units). The 2-arg version withdraws all of the excess
 - Returns the amount harvested
 - Reverts with `Sanctioned` if `receiver_` is on the sanctions list
 - **When**: After vault yield has been realized (see Yield Harvesting Workflow below)
@@ -306,9 +308,10 @@ Treasury.updateDepositCap(address token_, uint256 newDepositCap_)
   (`Treasury.netDeposited(token)`) past the cap
 - Net deposits go up on each deposit and down on each redemption, never below 0. They gate intake, not holdings: a
   vault loss opens no room, and keeper swaps and migrated collateral take none
-- Harvest leaves net deposits alone, and the YieldManager's re-deposit adds what it paid, so yield takes room. Once
-  that would pass the cap, `YieldManager.harvest(token)` reverts and the yield stays in the Treasury: harvest another
-  token or raise the cap. Size caps with room for the yield
+- Harvest leaves net deposits alone, and the YieldManager's re-deposit adds what it paid, so yield takes room.
+  `YieldManager.harvest(token, minOut, maxAmount)` harvests at most `Gateway.maxDeposit(token)`, so at a full cap or
+  mint limit it harvests less (or 0) and the rest stays in the Treasury: harvest another token or raise the cap. Size
+  caps with room for the yield
 - New tokens start uncapped (`type(uint256).max`) with net deposits at 0, and so does a token removed and whitelisted
   again. AMO mints and keeper operations ignore the cap
 - `Gateway.maxDeposit(token)` returns the room left, bounded by what the yield vault accepts and by `maxMint` in token
@@ -517,6 +520,9 @@ Treasury.harvest(address token_, address receiver_)
 - `receiver_` should be the address that will distribute yield (an address with DISTRIBUTOR_ROLE on YieldDistributor)
 - Only works when `Treasury.reserve() > VUSD.totalSupply()`
 - Returns the excess collateral tokens (e.g., USDC)
+- The yield vault's `maxWithdraw` is book value, not liquidity. Simulate the call (`eth_call`) to find the amount the
+  vault can release and give it as `maxAmount_`. If the call reverts, try again with half the amount
+- Do not withdraw more than `Gateway.maxDeposit(token)`, or the deposit in Step 3 reverts
 
 **Prerequisite**: The Yield Vault's `pricePerShare` must have increased (Step 1 completed), causing Treasury's reserve value to exceed the backed VUSD supply.
 

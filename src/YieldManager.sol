@@ -127,37 +127,41 @@ contract YieldManager is ReentrancyGuardTransient {
     }
 
     /**
-     * @notice KEEPER_ROLE: Harvest treasury excess payable in `token_` into the buffer.
+     * @notice KEEPER_ROLE: Harvest treasury excess payable in `token_` into the buffer, up to `maxAmount_` and the
+     * Gateway's `maxDeposit`, so a full deposit cap or mint limit does not revert it.
      * @dev Compute `minPeggedTokenOut_` off-chain (e.g. eth_call-simulate this function); deriving it
-     * on-chain from `previewDeposit` is circular and never reverts.
+     * on-chain from `previewDeposit` is circular and never reverts. Size `maxAmount_` the same way to what the
+     * Treasury's vault can release.
      * @param token_ Whitelisted collateral token to harvest the excess in
      * @param minPeggedTokenOut_ Minimum pegged tokens the Gateway mint must produce
+     * @param maxAmount_ Most `token_` to harvest; `type(uint256).max` for all the caps allow
      * @return _minted Pegged tokens added to the buffer
      */
-    function harvest(address token_, uint256 minPeggedTokenOut_)
+    function harvest(address token_, uint256 minPeggedTokenOut_, uint256 maxAmount_)
         external
         nonReentrant
         onlyRole(KEEPER_ROLE)
         returns (uint256 _minted)
     {
-        return _harvest(token_, minPeggedTokenOut_);
+        return _harvest(token_, minPeggedTokenOut_, maxAmount_);
     }
 
     /**
      * @notice KEEPER_ROLE: `harvest` then `distribute` in one call.
      * @param token_ Whitelisted collateral token to harvest the excess in
      * @param minPeggedTokenOut_ Minimum pegged tokens the Gateway mint must produce
+     * @param maxAmount_ Most `token_` to harvest; `type(uint256).max` for all the caps allow
      * @param amount_ Max pegged tokens to send to the YieldDistributor, nonzero
      * @return _minted Pegged tokens added to the buffer
      * @return _distributed Pegged tokens sent to the YieldDistributor
      */
-    function harvestAndDistribute(address token_, uint256 minPeggedTokenOut_, uint256 amount_)
+    function harvestAndDistribute(address token_, uint256 minPeggedTokenOut_, uint256 maxAmount_, uint256 amount_)
         external
         nonReentrant
         onlyRole(KEEPER_ROLE)
         returns (uint256 _minted, uint256 _distributed)
     {
-        _minted = _harvest(token_, minPeggedTokenOut_);
+        _minted = _harvest(token_, minPeggedTokenOut_, maxAmount_);
         _distributed = _distribute(amount_);
     }
 
@@ -298,11 +302,18 @@ contract YieldManager is ReentrancyGuardTransient {
         emit Distributed(msg.sender, _distributed, buffer());
     }
 
-    function _harvest(address token_, uint256 minPeggedTokenOut_) private returns (uint256 _minted) {
-        uint256 _harvested = treasury().harvest(token_, address(this));
+    /// @dev A harvest changes neither `netDeposited` nor the user supply, so `maxDeposit` read before it still holds
+    function _harvest(address token_, uint256 minPeggedTokenOut_, uint256 maxAmount_)
+        private
+        returns (uint256 _minted)
+    {
+        IGateway _gateway = gateway();
+        uint256 _maxAmount = Math.min(maxAmount_, _gateway.maxDeposit(token_));
+        if (_maxAmount == 0) return 0;
+
+        uint256 _harvested = treasury().harvest(token_, address(this), _maxAmount);
         if (_harvested == 0) return 0;
 
-        IGateway _gateway = gateway();
         IERC20(token_).forceApprove(address(_gateway), _harvested);
         _minted = _gateway.deposit(token_, _harvested, minPeggedTokenOut_, address(this));
 
