@@ -1,11 +1,11 @@
 import {DeployFunction} from 'hardhat-deploy/types'
 import {HardhatRuntimeEnvironment} from 'hardhat/types'
 import {deployUpgradable, UpgradableContracts, ContractAliases} from '../../helpers'
-import {isTreasuryMigrated} from '../../helpers/treasury-migration'
+import {isTreasuryMigratedOrQueued} from '../../helpers/treasury-migration'
 import {StakingVaultConfig} from '../../config'
 import Address from '../../helpers/address'
 
-const {PeggedToken, StakingVault} = ContractAliases
+const {PeggedToken, StakingVault, Treasury} = ContractAliases
 
 /**
  * Deploy StakingVault (sVUSD) - UPGRADEABLE
@@ -39,15 +39,13 @@ const func: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
   const {address: peggedTokenAddress} = await get(PeggedToken)
 
   // The StakingVault checks sanctions through the Treasury, which a Treasury from before the migration cannot do
-  if (!(await isTreasuryMigrated(hre, PeggedToken))) {
-    console.log(`${StakingVault}: the live Treasury predates the migration, leaving the upgrade until it has run`)
+  if (!(await isTreasuryMigratedOrQueued(hre, {peggedTokenAlias: PeggedToken, treasuryAlias: Treasury}))) {
+    console.log(`${StakingVault}: the live Treasury predates the migration, the upgrade ships in its batch`)
     return
   }
 
   // Use deployer as owner on local networks, GOVERNOR on production
-  const owner = ['hardhat', 'localhost'].includes(hre.network.name)
-    ? deployer
-    : Address.GOVERNOR || deployer
+  const owner = ['hardhat', 'localhost'].includes(hre.network.name) ? deployer : Address.GOVERNOR || deployer
 
   await deployUpgradable({
     hre,

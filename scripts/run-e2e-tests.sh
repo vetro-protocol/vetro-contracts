@@ -9,19 +9,23 @@ set -e
 # Usage: ./scripts/run-e2e-tests.sh [release-file] [network]
 #
 # Arguments:
-#   release-file  - Release JSON file under releases/, as <instance>/<file> (default: vusd/ethereum-1.0.0.json)
+#   release-file  - Release JSON file under releases/, as <instance>/<file> (default: the newest vusd release).
+#                   vetbtc releases run the vetBTC suite, every other release the VUSD one
 #   network       - Network to fork: mainnet (default: mainnet)
 #
 # Examples:
 #   ./scripts/run-e2e-tests.sh                                    # Uses defaults
 #   ./scripts/run-e2e-tests.sh vusd/ethereum-1.1.0.json           # Specific release
 #   ./scripts/run-e2e-tests.sh vusd/ethereum-1.1.0.json ethereum  # Explicit network
+#   ./scripts/run-e2e-tests.sh vetbtc/ethereum-1.1.1.json         # vetBTC suite
 #
 # Environment Variables (set in .env):
 #   ETHEREUM_NODE_URL     - RPC URL for ethereum fork (required)
 #   MAINNET_BLOCK_NUMBER - Block number to fork from (optional)
 
-RELEASE_FILE=${1:-"vusd/ethereum-1.0.0.json"}
+RELEASE_FILE=${1:-$(cd releases && ls vusd/ethereum-[0-9]*.json | sort -V | tail -1)}
+TEST_FILE="test/e2e/deployed-contracts.test.ts"
+[[ "$RELEASE_FILE" == vetbtc/* ]] && TEST_FILE="test/e2e/deployed-contracts-vetbtc.test.ts"
 NETWORK=${2:-"ethereum"}
 NODE_PID=""
 NODE_LOG="/tmp/hardhat-node-e2e.log"
@@ -58,7 +62,7 @@ fi
 if curl -s http://localhost:8545 > /dev/null 2>&1; then
     echo "Error: Port 8545 is already in use."
     echo "Please stop the existing node first, or run tests manually:"
-    echo "  RELEASE_FILE=$RELEASE_FILE npx hardhat test test/e2e/deployed-contracts.test.ts --network localhost"
+    echo "  RELEASE_FILE=$RELEASE_FILE npx hardhat test $TEST_FILE --network localhost"
     exit 1
 fi
 
@@ -135,7 +139,7 @@ echo "========================================"
 echo ""
 
 # Run tests
-RELEASE_FILE=$RELEASE_FILE npx hardhat test test/e2e/deployed-contracts.test.ts --network localhost
+RELEASE_FILE=$RELEASE_FILE npx hardhat test $TEST_FILE --network localhost
 TEST_EXIT_CODE=$?
 
 echo ""

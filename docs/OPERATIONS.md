@@ -678,8 +678,11 @@ proxy, the script has nothing to migrate: code changes ship as upgrades, like th
 
    ```bash
    MIGRATE_TREASURY=true npx hardhat deploy --network ethereum \
-     --tags MigrateTreasury,MigrateVetBTCTreasury,MultisigTxs
+     --tags MigrateTreasury,SanctionsList,MigrateVetBTCTreasury,VetBTCSanctionsList,MultisigTxs
    ```
+
+   Do not add the `StakingVault` or `SVetBTC` tags: they would run the vault scripts before the migration, which then
+   skip, and the sanctions list script refuses to queue its setter without the vault upgrade.
 
    Before deploying anything, the script checks that the Safe is the live Treasury's admin, the token's owner and a
    maintainer of every yield vault, that no admin transfer or delay change is pending on the live Treasury, that the
@@ -703,8 +706,13 @@ proxy, the script has nothing to migrate: code changes ship as upgrades, like th
      need it)
    - upgrade the Gateway to this repo's implementation, which the deployer deploys last: the new Gateway prices
      through the Treasury's peg band, so it goes live together with the Treasury that has one
+   - upgrade the StakingVault and set the new Treasury's sanctions list, which the sanctions list scripts deploy: the
+     new Gateway and StakingVault screen only through that list, so all three go live in the same transaction. These
+     calls are queued only in the run that queues the migration, never in a separate batch behind a pending one,
+     which would still execute against the old Treasury if the migration were rejected
 
-   The batch is recorded on `<alias>_Previous`. **Execute it as one Safe transaction.** Between `updateTreasury` and
+   The batch is recorded on `<alias>_Previous`, without the StakingVault and sanctions list calls. **Execute it as one
+   Safe transaction.** Between `updateTreasury` and
    `migrate` the token points at a Treasury without collateral, and `migrate` reverts until `updateTreasury` has run.
    The Gateway deploy scripts skip the upgrade until the migration has executed, so a routine run cannot queue it a
    second time while the batch is pending.
@@ -730,8 +738,8 @@ proxy, the script has nothing to migrate: code changes ship as upgrades, like th
    before the batch executes: the proxy holds no collateral yet, and the batch's `addToWhitelist` runs the new code.
    After the migration, a new `TokenConfig` field reads 0 for every token already whitelisted (a `depositCap` of 0
    blocks every deposit), so an upgrade that adds one must queue its setter calls in the same Safe batch. The check
-   also fails if the Gateway code changed since the build: the queued upgrade points at the implementation deployed
-   then, so the batch is rebuilt.
+   also fails if the Gateway or StakingVault code changed since the build: the queued upgrade points at the
+   implementation deployed then, so the batch is rebuilt.
 
 4. **Right after the Safe executes**, re-run the deploy without the flag. The migration script finds the block
    `migrate` executed in and compares both Treasuries at that block: collateral list and order, configs, flags,

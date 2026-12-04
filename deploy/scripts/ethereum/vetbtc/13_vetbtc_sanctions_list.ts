@@ -1,6 +1,6 @@
 import {DeployFunction} from 'hardhat-deploy/types'
 import {HardhatRuntimeEnvironment} from 'hardhat/types'
-import {ContractAliases} from '../../../helpers'
+import {ContractAliases, UpgradableContracts} from '../../../helpers'
 import {deploySanctionsList} from '../../../helpers/sanctions-list'
 
 const {VetBTC, VetBTCTreasury, VetBTCGateway, SVetBTC, VetBTCSanctionsList} = ContractAliases
@@ -15,6 +15,7 @@ const func: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
     listAlias: VetBTCSanctionsList,
     peggedTokenAlias: VetBTC,
     treasuryAlias: VetBTCTreasury,
+    stakingVault: UpgradableContracts.SVetBTC,
   })
 }
 

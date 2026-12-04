@@ -1,6 +1,6 @@
 import {DeployFunction} from 'hardhat-deploy/types'
 import {HardhatRuntimeEnvironment} from 'hardhat/types'
-import {ContractAliases} from '../../../helpers'
+import {ContractAliases, UpgradableContracts} from '../../../helpers'
 import {migrateTreasuryIfRequested} from '../../../helpers/treasury-migration'
 import {vetBTCGatewaySetup} from './04_vetbtc_gateway'
 
@@ -16,6 +16,7 @@ const func: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
     peggedTokenAlias: VetBTC,
     treasuryAlias: VetBTCTreasury,
     gateway: vetBTCGatewaySetup,
+    stakingVault: UpgradableContracts.SVetBTC,
   })
 }
 

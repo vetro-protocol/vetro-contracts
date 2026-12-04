@@ -120,6 +120,8 @@ export interface MigrateTreasuryProps extends TreasuryAliases {
   // The stack's Gateway. Its upgrade ends the batch: the new Gateway prices through the Treasury's peg band, which
   // the live Treasury does not have
   gateway: GatewaySetup
+  // The stack's StakingVault. Its script queues the upgrade in the run that builds the batch, outside the record
+  stakingVault: {alias: string; contract: string}
 }
 
 const sameAddress = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
@@ -708,9 +710,28 @@ export const isTreasuryMigrationPending = async (
 }
 
 /**
+ * Whether code that needs the migrated Treasury (the StakingVault upgrade, the sanctions list) can be queued: the
+ * Treasury is migrated, or this run queued the migration, so they execute in the same Safe transaction after
+ * `migrate`. A migration proposed by an earlier run does not count: a batch queued behind it would still execute if
+ * that proposal were rejected, against the old Treasury.
+ */
+export const isTreasuryMigratedOrQueued = async (
+  hre: HardhatRuntimeEnvironment,
+  {peggedTokenAlias, treasuryAlias}: TreasuryAliases
+): Promise<boolean> => {
+  if (await isTreasuryMigrated(hre, peggedTokenAlias)) return true
+  const {get} = hre.deployments
+  const {address: peggedToken} = await get(peggedTokenAlias)
+  const {address: treasury} = await get(treasuryAlias)
+  const data = new ethers.utils.Interface(PEGGED_TOKEN_ABI).encodeFunctionData('updateTreasury', [treasury])
+  return queuedMultiSigTxs().some((tx) => sameAddress(tx.to, peggedToken) && tx.data.toLowerCase() === data)
+}
+
+/**
  * The recorded batch must still be what live state calls for: anything changed on either Treasury since the build,
  * such as a revoked role or a paused token, would be undone by executing it. The Gateway upgrade it ends with must
- * still be the compiled Gateway: a code change since the build leaves the queued upgrade pointing at stale code.
+ * still be the compiled Gateway, and the StakingVault upgrade queued with it the compiled StakingVault: a code change
+ * since the build leaves the queued upgrade pointing at stale code.
  */
 const checkPendingBatch = async (
   hre: HardhatRuntimeEnvironment,
@@ -725,6 +746,7 @@ const checkPendingBatch = async (
     newFromBlock,
     record,
     gateway,
+    stakingVault,
   }: {
     treasuryAlias: string
     safe: string
@@ -736,6 +758,7 @@ const checkPendingBatch = async (
     newFromBlock: number
     record?: MigrationRecord
     gateway: GatewaySetup
+    stakingVault: {alias: string; contract: string}
   }
 ) => {
   const rebuild = `set ${MIGRATE_TREASURY_ENV}=true to rebuild the batch, and replace the Safe proposal with it`
@@ -769,6 +792,19 @@ const checkPendingBatch = async (
         `with points at stale code. Do NOT execute it; ${rebuild}.`
     )
   }
+  // Not in the record: the artifact the build deployed is the reference, and the vault script only redeploys it in a
+  // run that rebuilds the batch
+  const vaultImplementation = `${stakingVault.contract}_Implementation`
+  const {differences: vaultChanged} = await hre.deployments.fetchIfDifferent(vaultImplementation, {
+    contract: stakingVault.contract,
+    from: deployer,
+  })
+  if (vaultChanged) {
+    throw Error(
+      `${treasuryAlias}: the ${stakingVault.contract} code changed since the migration batch was built, so the ` +
+        `${stakingVault.alias} upgrade queued with it points at stale code. Do NOT execute it; ${rebuild}.`
+    )
+  }
   const upgrade = await gatewayUpgradeCall(hre, peggedToken, gateway, record.gatewayImplementation)
   if (upgrade) calls.push(upgrade)
   const key = ({to, data}: SafeCall) => `${to.toLowerCase()}:${data}`
@@ -800,7 +836,7 @@ const checkPendingBatch = async (
  */
 export const migrateTreasuryIfRequested = async (
   hre: HardhatRuntimeEnvironment,
-  {peggedTokenAlias, treasuryAlias, gateway}: MigrateTreasuryProps
+  {peggedTokenAlias, treasuryAlias, gateway, stakingVault}: MigrateTreasuryProps
 ): Promise<void> => {
   const {deployments, ethers} = hre
   const {get, getOrNull, save} = deployments
@@ -883,6 +919,7 @@ export const migrateTreasuryIfRequested = async (
         newFromBlock: await newFromBlock(),
         record: previous.linkedData,
         gateway,
+        stakingVault,
       })
       return
     }
