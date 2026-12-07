@@ -1247,6 +1247,79 @@ contract TreasuryTest is Test {
         assertEq(treasury.withdrawable(address(token)), 600 * TOKEN_UNIT);
     }
 
+    function test_harvest_maxAmount() public {
+        address umm = makeAddr("UMM");
+        treasury.grantRole(ummRole, umm);
+        vm.prank(gateway);
+        VUSD.mint(alice, 600e18);
+        deal(address(token), address(treasury), 1000 * TOKEN_UNIT);
+        // 100 in treasury, 900 in vault: the limit applies across both legs
+        treasury.push(address(token), 900 * TOKEN_UNIT);
+
+        vm.expectEmit(address(treasury));
+        emit Treasury.ExcessWithdrawn(address(token), 250 * TOKEN_UNIT);
+        vm.prank(umm);
+        assertEq(treasury.harvest(address(token), umm, 250 * TOKEN_UNIT), 250 * TOKEN_UNIT);
+
+        assertEq(token.balanceOf(umm), 250 * TOKEN_UNIT);
+        assertEq(token.balanceOf(address(mockVault)), 750 * TOKEN_UNIT);
+    }
+
+    function test_harvest_illiquidVault_keeperSized() public {
+        address umm = makeAddr("UMM");
+        treasury.grantRole(ummRole, umm);
+        vm.prank(gateway);
+        VUSD.mint(alice, 600e18);
+        deal(address(token), address(treasury), 1000 * TOKEN_UNIT);
+        treasury.push(address(token), 900 * TOKEN_UNIT);
+        // The vault books 900 but can release only 200, so maxWithdraw overstates liquidity
+        deal(address(token), address(mockVault), 200 * TOKEN_UNIT);
+        assertEq(treasury.withdrawable(address(token)), 1000 * TOKEN_UNIT, "100 idle + 900 booked");
+
+        vm.prank(umm);
+        vm.expectRevert("Insufficient assets");
+        treasury.harvest(address(token), umm);
+
+        // Keeper sizes the harvest to 100 idle + 200 liquid in the vault
+        vm.prank(umm);
+        assertEq(treasury.harvest(address(token), umm, 300 * TOKEN_UNIT), 300 * TOKEN_UNIT);
+        assertEq(token.balanceOf(umm), 300 * TOKEN_UNIT);
+        assertEq(token.balanceOf(address(mockVault)), 0);
+    }
+
+    function test_harvest_maxAmountAboveExcess() public {
+        address umm = makeAddr("UMM");
+        treasury.grantRole(ummRole, umm);
+        vm.prank(gateway);
+        VUSD.mint(alice, 800e18);
+        deal(address(token), address(treasury), 1000 * TOKEN_UNIT);
+
+        vm.prank(umm);
+        assertEq(treasury.harvest(address(token), umm, 500 * TOKEN_UNIT), 200 * TOKEN_UNIT);
+    }
+
+    function test_harvest_zeroMaxAmount() public {
+        address umm = makeAddr("UMM");
+        treasury.grantRole(ummRole, umm);
+        vm.prank(gateway);
+        VUSD.mint(alice, 800e18);
+        deal(address(token), address(treasury), 1000 * TOKEN_UNIT);
+
+        vm.recordLogs();
+        vm.prank(umm);
+        assertEq(treasury.harvest(address(token), umm, 0), 0);
+        assertEq(vm.getRecordedLogs().length, 0, "no-op harvest must not emit");
+        assertEq(token.balanceOf(address(treasury)), 1000 * TOKEN_UNIT);
+    }
+
+    function test_harvest_maxAmount_revertIfNotUMM() public {
+        vm.expectRevert(
+            abi.encodeWithSignature("AccessControlUnauthorizedAccount(address,bytes32)", alice, treasury.UMM_ROLE())
+        );
+        vm.prank(alice);
+        treasury.harvest(address(token), alice, 1);
+    }
+
     function test_harvest_keepsNetDeposited() public {
         address umm = makeAddr("UMM");
         treasury.grantRole(ummRole, umm);

@@ -83,13 +83,13 @@ contract YieldManagerHandler is Test {
         skip(bound(seconds_, 0, 2 days));
     }
 
-    function fillBuffer(uint256 amount_) external {
+    function fillBuffer(uint256 amount_, uint256 maxAmount_) external {
         amount_ = bound(amount_, 1e6, 1_000e6);
         deal(token, address(this), amount_);
         IERC20(token).safeTransfer(address(treasury), amount_);
 
         vm.prank(keeper);
-        ghost_bufferIn += yieldManager.harvest(token, 0);
+        ghost_bufferIn += yieldManager.harvest(token, 0, maxAmount_);
     }
 
     function distributeForApr(uint256 aprBps_) external {
@@ -240,7 +240,7 @@ contract YieldManagerInvariantTest is Test {
 
         // Start with stakers and a buffer so distributions happen from the first call
         handler.deposit(0, 36_500e18);
-        handler.fillBuffer(1_000e6);
+        handler.fillBuffer(1_000e6, type(uint256).max);
 
         targetContract(address(handler));
     }
