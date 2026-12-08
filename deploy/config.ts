@@ -27,9 +27,20 @@ export const NetworkAddresses: {[chainId: number]: NetworkAddresses} = {
     CHAINLINK_CBBTC_USD_FEED: '0x2665701293fCbEB223D11A08D826563EDcCE423A',
     HEMIBTC_BTC_ORACLE: '0x7Ff41654D1551F01E622e2b1050EA027a3A6C9dc',
     CHAINLINK_WBTC_BTC_FEED: '0xfdFD9C85aD200c506Cf9e21F1FD8dd01932FBB23',
+    CHAINLINK_USDT_USD_FEED: '0x3E7d1eAB13ad0104d2750B8863b489D65364e32D',
+    CHAINLINK_USDC_USD_FEED: '0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6',
+    CHAINLINK_PYUSD_USD_FEED: '0x8f1dF6D7F2db73eECE86a18b4381F4707b918FB1',
+    CHAINLINK_FRXUSD_USD_FEED: '0x9B4a96210bc8D9D55b1908B465D8B0de68B7fF83',
+    CHAINLINK_CRVUSD_USD_FEED: '0xEEf0C605546958c1f899b6fB336C20671f9cD49F',
 
     // Curve StableSwap-NG WBTC/cbBTC/hemiBTC pool (coin indices 0/1/2)
     CURVE_WBTC_CBBTC_HEMIBTC_POOL: '0x66039342C66760874047c36943B1e2d8300363BB',
+    // Curve StableSwap-NG USDC/USDT pool (coin indices 0/1)
+    CURVE_USDC_USDT_POOL: '0x4f493B7dE8aAC7d55F71853688b1F7C8F0243C85',
+    // Curve StableSwap-NG PYUSD/USDC pool (coin indices 0/1)
+    CURVE_PYUSD_USDC_POOL: '0x383E6b4437b59fff47B619CBA855CA29342A8559',
+    // Curve StableSwap-NG frxUSD/crvUSD pool (coin indices 0/1)
+    CURVE_FRXUSD_CRVUSD_POOL: '0x13e12BB0E6A2f1A3d6901a59a9d585e89A6243e1',
 
     // RedStone Sanctions Oracle (Chainalysis-compatible)
     REDSTONE_SANCTIONS_ORACLE: '0x574Ad490fE8087B580DB227a8Ca7EfB7C19Dc8C4',
@@ -38,6 +49,11 @@ export const NetworkAddresses: {[chainId: number]: NetworkAddresses} = {
     WBTC: '0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599',
     CBBTC: '0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf',
     HEMIBTC: '0x06ea695B91700071B161A434fED42D1DcbAD9f00',
+    USDT: '0xdAC17F958D2ee523a2206206994597C13D831ec7',
+    USDC: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
+    PYUSD: '0x6c3ea9036406852006290770BEdFcAbA0e23A0e8',
+    FRXUSD: '0xCAcd6fd266aF91b8AeD52aCCc382b4e165586E29',
+    CRVUSD: '0xf939E0A03FB07F59A73314E73794Be0E57ac1b4E',
 
     VETRO_VAULT_WBTC: '0x30c410D92e54B2b492D725D6CEBed98891817C91',
     VETRO_VAULT_CBBTC: '0xD954d72D885f8409bCBe3f15ad2fc3EcA4a5Ba33',
@@ -175,6 +191,12 @@ export const ContractAliases = {
   ChainlinkFeedAdapter: 'ChainlinkFeedAdapter',
   DerivedPriceFeedAdapter: 'DerivedPriceFeedAdapter',
   SanctionsList: 'SanctionsList',
+  UsdtCurveEmaFeed: 'UsdtCurveEmaFeed',
+  UsdtPriceFeed: 'UsdtPriceFeed',
+  UsdcCurveEmaFeed: 'UsdcCurveEmaFeed',
+  UsdcPriceFeed: 'UsdcPriceFeed',
+  FrxUsdCurveEmaFeed: 'FrxUsdCurveEmaFeed',
+  FrxUsdPriceFeed: 'FrxUsdPriceFeed',
 
   // vetBTC ecosystem
   VetBTC: 'VetBTC',
