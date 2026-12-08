@@ -9,7 +9,7 @@ import {ICurveStableSwapNG} from "src/interfaces/curve/ICurveStableSwapNG.sol";
 import {MinPriceFeedAdapter} from "src/MinPriceFeedAdapter.sol";
 import {Treasury} from "src/Treasury.sol";
 import {Gateway} from "src/Gateway.sol";
-import {cbBTC, VETBTC_TREASURY, VETBTC_GATEWAY} from "test/helpers/Address.ethereum.sol";
+import {cbBTC, VETBTC_GATEWAY} from "test/helpers/Address.ethereum.sol";
 
 interface ICurveExchange {
     function exchange(int128 i, int128 j, uint256 dx, uint256 minDy) external returns (uint256);
@@ -37,7 +37,7 @@ contract CurveStableSwapNGEmaFeedAdapterForkTest is Test {
     int256 constant CBBTC_BTC = 0.999800224020324872e18; // 1.001603119651729182 cbBTC/WBTC
     int256 constant HEMIBTC_BTC = 0.999112174854763637e18; // 1.000913829757465373 hemiBTC/WBTC
 
-    Treasury treasury = Treasury(VETBTC_TREASURY);
+    Treasury treasury;
     Gateway gateway = Gateway(VETBTC_GATEWAY);
 
     CurveStableSwapNGEmaFeedAdapter cbBtcEma;
@@ -47,6 +47,8 @@ contract CurveStableSwapNGEmaFeedAdapterForkTest is Test {
 
     function setUp() public {
         vm.createSelectFork("ethereum", FORK_BLOCK);
+        // The Treasury live at FORK_BLOCK, which a later migration replaced
+        treasury = Treasury(gateway.treasury());
         cbBtcEma = new CurveStableSwapNGEmaFeedAdapter(POOL, cbBTC, 1, WBTC, 0, WBTC_BTC_FEED);
         hemiBtcEma = new CurveStableSwapNGEmaFeedAdapter(POOL, HEMIBTC, 2, WBTC, 0, WBTC_BTC_FEED);
         cbBtcFeed = new MinPriceFeedAdapter(CBBTC_BTC_DERIVED_FEED, cbBtcEma, 8, 150);

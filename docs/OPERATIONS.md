@@ -20,11 +20,13 @@ Canonical addresses live in the latest release manifest under [`releases/vusd/`]
 | Contract            | Address                                      | Type            |
 |---------------------|----------------------------------------------|-----------------|
 | VUSD (PeggedToken)  | `0xCa83DDE9c22254f58e771bE5E157773212AcBAc3` | Non-upgradeable |
-| Treasury            | `0xC8317A10385BE07901A4c9ee3d06E1D83AE378c9` | Non-upgradeable |
+| Treasury            | `0x32e947FE3A8e978FBE1CEEab8d51bC7a9c881b3e` | TUP Proxy       |
+| Treasury impl       | `0x52808C6faa6D53eb80687a95eBFBBfB72a4bd7E1` | -               |
 | Gateway             | `0xDaD503f8B9d42bb7af3AfC588358D30163e4416F` | TUP Proxy       |
-| Gateway impl        | `0x7AFcFcC9619272B4610dDB1E98e6f0cF8E765C81` | -               |
+| Gateway impl        | `0xc380FC15Ed30E6D22BdE047865489554a5F2e627` | -               |
 | StakingVault (sVUSD)| `0x476310E34D2810f7d79C43A74E4D79405bd7a925` | TUP Proxy       |
 | YieldDistributor    | `0x55745265Ba172378cf45d224F09F0673cB470cef` | TUP Proxy       |
+| SanctionsList       | `0x9C4b38C418F3526A298329CcF6aA642e934d9359` | Non-upgradeable |
 
 ### VUSD Whitelisted Collateral
 
@@ -32,6 +34,7 @@ Canonical addresses live in the latest release manifest under [`releases/vusd/`]
 |-------|---------|-------------|--------------------|-------|---------|
 | USDC  | `0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48` | `0xe3DA4B83C9dd4c4D185ecE42077462b3F35c454a` | `0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6` | 24h | 3 bps |
 | USDT  | `0xdAC17F958D2ee523a2206206994597C13D831ec7` | `0x6d134cAAD0CA29Cd6ea145f6C0DC766076690547` | `0x3E7d1eAB13ad0104d2750B8863b489D65364e32D` | 24h | 3 bps |
+| frxUSD | `0xCAcd6fd266aF91b8AeD52aCCc382b4e165586E29` | `0xBd44B65cE2b7c736724E0AE7e008CE3Fb00697d8` | `0x9B4a96210bc8D9D55b1908B465D8B0de68B7fF83` | 25h | 0 bps |
 
 ### VUSD Live Settings
 
@@ -40,8 +43,8 @@ Canonical addresses live in the latest release manifest under [`releases/vusd/`]
 | `mintLimit` | 100,000,000 VUSD |
 | `withdrawalDelay` | 120 seconds (2 min) |
 | `priceTolerance` | 100 bps (1%) |
-| `mintFee` / `redeemFee` | 0 bps on all tokens |
-| `pegBand` | 3 bps on USDC and USDT |
+| `mintFee` / `redeemFee` | 0 bps / 7 bps on USDC, USDT, frxUSD |
+| `pegBand` | 3 bps on USDC and USDT, 0 on frxUSD |
 | `depositCap` | Uncapped on all tokens (set after the Treasury migration) |
 
 ---
@@ -51,11 +54,13 @@ Canonical addresses live in the latest release manifest under [`releases/vusd/`]
 | Contract               | Address                                      | Type            |
 |------------------------|----------------------------------------------|-----------------|
 | vetBTC (PeggedToken)   | `0xf196C68233464A16CFDa319a47c21f4cECa62001` | Non-upgradeable |
-| VetBTCTreasury         | `0xd25a7b0b817fD816d0995eC67fb70e75EE65Bd7F` | Non-upgradeable |
+| VetBTCTreasury         | `0x90022E45A1E5106D2be132456ea5712490cdB3CF` | TUP Proxy       |
+| VetBTCTreasury impl    | `0x52808C6faa6D53eb80687a95eBFBBfB72a4bd7E1` | -               |
 | VetBTCGateway          | `0xCBA2Ffa0AC52d7871a4221a871793Eb788013faB` | TUP Proxy       |
-| VetBTCGateway impl     | `0xd1C374C6FDCdDF77923118dC15D66aB13289A5Cf` | -               |
+| VetBTCGateway impl     | `0xc380FC15Ed30E6D22BdE047865489554a5F2e627` | -               |
 | StakingVault (svetBTC) | `0x0cB9D84d4bcEc8d3D5B2d99a6F07f4605325987e` | TUP Proxy       |
 | VetBTCYieldDistributor | `0xd74bcf1299176E98899bA2e86dD2C9aE089F5276` | TUP Proxy       |
+| VetBTCSanctionsList    | `0x2735759beC143b090d04A00D93813B991E3Ef5CF` | Non-upgradeable |
 | FixedPriceFeedAdapter (WBTC/BTC) | `0x032A35daDA672B394525881f789a3B4E7734C76C` | Adapter |
 | DerivedPriceFeedAdapter (cbBTC/BTC) | `0x33F1E44DB47400C9BD6221962712D882Adb8fFA6` | Adapter |
 
@@ -63,7 +68,7 @@ Canonical addresses live in the latest release manifest under [`releases/vusd/`]
 
 | Token   | Address                                      | Yield Vault                                  | Oracle (BTC denom)                           | Oracle dec. | Stale | pegBand |
 |---------|----------------------------------------------|----------------------------------------------|----------------------------------------------|---|-------|---------|
-| WBTC    | `0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599` | `0x30c410D92e54B2b492D725D6CEBed98891817C91` | `0x032A35daDA672B394525881f789a3B4E7734C76C` (Fixed 1.0) | 8  | 24h | 0 bps |
+| WBTC    | `0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599` | `0x30c410D92e54B2b492D725D6CEBed98891817C91` | `0xfdFD9C85aD200c506Cf9e21F1FD8dd01932FBB23` (Chainlink WBTC/BTC) | 8  | 25h | 0 bps |
 | cbBTC   | `0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf` | `0xD954d72D885f8409bCBe3f15ad2fc3EcA4a5Ba33` | `0x33F1E44DB47400C9BD6221962712D882Adb8fFA6` (Derived cbBTC/USD÷BTC/USD) | 8  | 24h | 0 bps |
 | hemiBTC | `0x06ea695B91700071B161A434fED42D1DcbAD9f00` | `0x54b8a87c9f85Dd2515CaAE1fad2dd85199900076` | `0x7Ff41654D1551F01E622e2b1050EA027a3A6C9dc` (Chainlink HEMIBTC/BTC) | 18 | 24h | 0 bps |
 
@@ -78,7 +83,7 @@ vault. Without this, every deposit reverts with `CallerIsNotWhitelisted`.
 | `mintLimit` | 1,320 vetBTC (~$100M at $75k/BTC) |
 | `withdrawalDelay` | 120 seconds (2 min) |
 | `priceTolerance` | 200 bps (2%) |
-| `mintFee` / `redeemFee` | 0 bps on all tokens |
+| `mintFee` / `redeemFee` | 0 bps / 15 bps on WBTC, cbBTC, hemiBTC |
 | `pegBand` | 0 bps on WBTC, cbBTC, hemiBTC |
 | `depositCap` | Uncapped on all tokens (set after the Treasury migration) |
 
@@ -88,9 +93,9 @@ vault. Without this, every deposit reverts with `CallerIsNotWhitelisted`.
 
 | Role | Address |
 |------|---------|
-| Owner / DEFAULT_ADMIN (VetBTCTreasury, on-chain today) | `0xE173b056eF552c7322040703dDfC1e0638A575d3` |
+| Owner / DEFAULT_ADMIN (VetBTCTreasury, on-chain today) | `0x6649Ddb5c7e52348b73c8bBdD2A1cbA630b7AaEA` |
 | Owner / DEFAULT_ADMIN (VUSD Treasury, on-chain today)  | `0x6649Ddb5c7e52348b73c8bBdD2A1cbA630b7AaEA` |
-| hemiBTC Vault owner (controls vault caller-whitelist)   | `0x26D4333E2E5572A5609ddEDd65748F8F237042D9` |
+| hemiBTC Vault owner (controls vault caller-whitelist)   | `0x6649Ddb5c7e52348b73c8bBdD2A1cbA630b7AaEA` |
 
 ---
 
