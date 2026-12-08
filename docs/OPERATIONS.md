@@ -51,11 +51,13 @@ Canonical addresses live in the latest release manifest under [`releases/vusd/`]
 | Contract               | Address                                      | Type            |
 |------------------------|----------------------------------------------|-----------------|
 | vetBTC (PeggedToken)   | `0xf196C68233464A16CFDa319a47c21f4cECa62001` | Non-upgradeable |
-| VetBTCTreasury         | `0xd25a7b0b817fD816d0995eC67fb70e75EE65Bd7F` | Non-upgradeable |
+| VetBTCTreasury         | `0x90022E45A1E5106D2be132456ea5712490cdB3CF` | TUP Proxy       |
+| VetBTCTreasury impl    | `0x52808C6faa6D53eb80687a95eBFBBfB72a4bd7E1` | -               |
 | VetBTCGateway          | `0xCBA2Ffa0AC52d7871a4221a871793Eb788013faB` | TUP Proxy       |
-| VetBTCGateway impl     | `0xd1C374C6FDCdDF77923118dC15D66aB13289A5Cf` | -               |
+| VetBTCGateway impl     | `0xc380FC15Ed30E6D22BdE047865489554a5F2e627` | -               |
 | StakingVault (svetBTC) | `0x0cB9D84d4bcEc8d3D5B2d99a6F07f4605325987e` | TUP Proxy       |
 | VetBTCYieldDistributor | `0xd74bcf1299176E98899bA2e86dD2C9aE089F5276` | TUP Proxy       |
+| VetBTCSanctionsList    | `0x2735759beC143b090d04A00D93813B991E3Ef5CF` | Non-upgradeable |
 | FixedPriceFeedAdapter (WBTC/BTC) | `0x032A35daDA672B394525881f789a3B4E7734C76C` | Adapter |
 | DerivedPriceFeedAdapter (cbBTC/BTC) | `0x33F1E44DB47400C9BD6221962712D882Adb8fFA6` | Adapter |
 
@@ -63,7 +65,7 @@ Canonical addresses live in the latest release manifest under [`releases/vusd/`]
 
 | Token   | Address                                      | Yield Vault                                  | Oracle (BTC denom)                           | Oracle dec. | Stale | pegBand |
 |---------|----------------------------------------------|----------------------------------------------|----------------------------------------------|---|-------|---------|
-| WBTC    | `0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599` | `0x30c410D92e54B2b492D725D6CEBed98891817C91` | `0x032A35daDA672B394525881f789a3B4E7734C76C` (Fixed 1.0) | 8  | 24h | 0 bps |
+| WBTC    | `0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599` | `0x30c410D92e54B2b492D725D6CEBed98891817C91` | `0xfdFD9C85aD200c506Cf9e21F1FD8dd01932FBB23` (Chainlink WBTC/BTC) | 8  | 25h | 0 bps |
 | cbBTC   | `0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf` | `0xD954d72D885f8409bCBe3f15ad2fc3EcA4a5Ba33` | `0x33F1E44DB47400C9BD6221962712D882Adb8fFA6` (Derived cbBTC/USD÷BTC/USD) | 8  | 24h | 0 bps |
 | hemiBTC | `0x06ea695B91700071B161A434fED42D1DcbAD9f00` | `0x54b8a87c9f85Dd2515CaAE1fad2dd85199900076` | `0x7Ff41654D1551F01E622e2b1050EA027a3A6C9dc` (Chainlink HEMIBTC/BTC) | 18 | 24h | 0 bps |
 
@@ -78,7 +80,7 @@ vault. Without this, every deposit reverts with `CallerIsNotWhitelisted`.
 | `mintLimit` | 1,320 vetBTC (~$100M at $75k/BTC) |
 | `withdrawalDelay` | 120 seconds (2 min) |
 | `priceTolerance` | 200 bps (2%) |
-| `mintFee` / `redeemFee` | 0 bps on all tokens |
+| `mintFee` / `redeemFee` | 0 bps / 15 bps on WBTC, cbBTC, hemiBTC |
 | `pegBand` | 0 bps on WBTC, cbBTC, hemiBTC |
 | `depositCap` | Uncapped on all tokens (set after the Treasury migration) |
 
@@ -88,9 +90,9 @@ vault. Without this, every deposit reverts with `CallerIsNotWhitelisted`.
 
 | Role | Address |
 |------|---------|
-| Owner / DEFAULT_ADMIN (VetBTCTreasury, on-chain today) | `0xE173b056eF552c7322040703dDfC1e0638A575d3` |
+| Owner / DEFAULT_ADMIN (VetBTCTreasury, on-chain today) | `0x6649Ddb5c7e52348b73c8bBdD2A1cbA630b7AaEA` |
 | Owner / DEFAULT_ADMIN (VUSD Treasury, on-chain today)  | `0x6649Ddb5c7e52348b73c8bBdD2A1cbA630b7AaEA` |
-| hemiBTC Vault owner (controls vault caller-whitelist)   | `0x26D4333E2E5572A5609ddEDd65748F8F237042D9` |
+| hemiBTC Vault owner (controls vault caller-whitelist)   | `0x6649Ddb5c7e52348b73c8bBdD2A1cbA630b7AaEA` |
 
 ---
 
