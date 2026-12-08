@@ -1,8 +1,8 @@
 import {DeployFunction} from 'hardhat-deploy/types'
 import {HardhatRuntimeEnvironment} from 'hardhat/types'
-import {ContractAliases} from '../../helpers'
-import {saveForMultiSigBatchExecution} from '../../helpers/gnosis-safe'
-import Address from '../../helpers/address'
+import {ContractAliases} from '../../../helpers'
+import {saveForMultiSigBatchExecution} from '../../../helpers/gnosis-safe'
+import Address from '../../../helpers/address'
 
 const {Treasury} = ContractAliases
 

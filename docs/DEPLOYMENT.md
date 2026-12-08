@@ -270,17 +270,25 @@ deploy/
 ├── helpers/
 │   ├── index.ts                 # Deployment helper functions
 │   ├── address.ts               # External contract addresses
-│   ├── gnosis-safe.ts           # Gnosis Safe helpers
-│   └── multisig-helpers.ts      # Multisig batch execution
+│   ├── gnosis-safe.ts           # Gnosis Safe helpers and multisig batch execution
+│   ├── sanctions-list.ts        # SanctionsList deployment helper
+│   ├── upgrade-safety.ts        # Storage layout checks for upgrades
+│   └── eip1967.ts               # Proxy slot readers
 └── scripts/
-    └── mainnet/
-        ├── 00_pegged_token.ts       # PeggedToken deployment
-        ├── 01_treasury.ts           # Treasury deployment (upgradeable)
-        ├── 02_gateway.ts            # Gateway deployment (upgradeable)
-        ├── 03_staking_vault.ts      # StakingVault deployment (upgradeable)
-        ├── 04_yield_distributor.ts  # YieldDistributor deployment (upgradeable)
-        ├── 05_setup_connections.ts  # Connect contracts together
-        └── 99_multisig_txs.ts       # Execute multisig transactions
+    └── ethereum/
+        ├── vusd/                    # VUSD stack
+        │   ├── 00_pegged_token.ts       # PeggedToken deployment
+        │   ├── 01_treasury.ts           # Treasury deployment (upgradeable)
+        │   ├── 02_gateway.ts            # Gateway deployment (upgradeable)
+        │   ├── 03_staking_vault.ts      # StakingVault deployment (upgradeable)
+        │   ├── 04_yield_distributor.ts  # YieldDistributor deployment (upgradeable)
+        │   ├── 05_setup_connections.ts  # Connect contracts together
+        │   ├── 06_whitelist_tokens.ts   # Whitelist collateral tokens
+        │   ├── 07_chainlink_feed_adapter.ts
+        │   ├── 08_yield_manager.ts
+        │   └── 10_sanctions_list.ts
+        ├── vetbtc/                  # vetBTC stack, same pattern plus its price feeds
+        └── 99_multisig_txs.ts       # Execute queued multisig transactions (runs last)
 ```
 
 ### Deployment Script Tags

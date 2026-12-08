@@ -1,7 +1,7 @@
 import {DeployFunction} from 'hardhat-deploy/types'
 import {HardhatRuntimeEnvironment} from 'hardhat/types'
-import {deployUpgradable, UpgradableContracts, ContractAliases} from '../../helpers'
-import Address from '../../helpers/address'
+import {deployUpgradable, UpgradableContracts, ContractAliases} from '../../../helpers'
+import Address from '../../../helpers/address'
 
 const {PeggedToken, Treasury} = ContractAliases
 
