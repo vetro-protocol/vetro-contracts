@@ -567,7 +567,7 @@ contract TreasuryTest is Test {
     function test_deposit_onlyGateway_holdingsDoNotCount() public {
         vm.prank(maintainer);
         treasury.updateDepositCap(address(token), 100 * TOKEN_UNIT);
-        // Collateral that arrived outside a deposit, like yield or a migration, takes no room
+        // Collateral that arrived outside a deposit, like yield, takes no room
         deal(address(token), address(treasury), 500 * TOKEN_UNIT);
         assertEq(treasury.maxDeposit(address(token)), 100 * TOKEN_UNIT);
 
