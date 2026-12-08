@@ -1,0 +1,448 @@
+{
+  "address": "0xf4EECbCf98148D397435a019ba86BeAD1308CDd8",
+  "abi": [
+    {
+      "inputs": [
+        {
+          "internalType": "contract AggregatorV2V3Interface",
+          "name": "baseFeed_",
+          "type": "address"
+        },
+        {
+          "internalType": "contract AggregatorV2V3Interface",
+          "name": "quoteFeed_",
+          "type": "address"
+        },
+        {
+          "internalType": "uint8",
+          "name": "decimals_",
+          "type": "uint8"
+        },
+        {
+          "internalType": "uint256",
+          "name": "maxAgeBase_",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "maxAgeQuote_",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "nonpayable",
+      "type": "constructor"
+    },
+    {
+      "inputs": [],
+      "name": "HistoricalRoundsNotSupported",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "InvalidMaxAge",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "InvalidPrice",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "InvalidTimestamp",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "OutputDecimalsTooLow",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "StalePrice",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "ZeroAddress",
+      "type": "error"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "int256",
+          "name": "current",
+          "type": "int256"
+        },
+        {
+          "indexed": true,
+          "internalType": "uint256",
+          "name": "roundId",
+          "type": "uint256"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "updatedAt",
+          "type": "uint256"
+        }
+      ],
+      "name": "AnswerUpdated",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "uint256",
+          "name": "roundId",
+          "type": "uint256"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "startedBy",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "startedAt",
+          "type": "uint256"
+        }
+      ],
+      "name": "NewRound",
+      "type": "event"
+    },
+    {
+      "inputs": [],
+      "name": "baseFeed",
+      "outputs": [
+        {
+          "internalType": "contract AggregatorV2V3Interface",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "decimals",
+      "outputs": [
+        {
+          "internalType": "uint8",
+          "name": "",
+          "type": "uint8"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "description",
+      "outputs": [
+        {
+          "internalType": "string",
+          "name": "",
+          "type": "string"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "name": "getAnswer",
+      "outputs": [
+        {
+          "internalType": "int256",
+          "name": "",
+          "type": "int256"
+        }
+      ],
+      "stateMutability": "pure",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint80",
+          "name": "",
+          "type": "uint80"
+        }
+      ],
+      "name": "getRoundData",
+      "outputs": [
+        {
+          "internalType": "uint80",
+          "name": "",
+          "type": "uint80"
+        },
+        {
+          "internalType": "int256",
+          "name": "",
+          "type": "int256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint80",
+          "name": "",
+          "type": "uint80"
+        }
+      ],
+      "stateMutability": "pure",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "name": "getTimestamp",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "pure",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "latestAnswer",
+      "outputs": [
+        {
+          "internalType": "int256",
+          "name": "_answer",
+          "type": "int256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "latestRound",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "pure",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "latestRoundData",
+      "outputs": [
+        {
+          "internalType": "uint80",
+          "name": "_roundId",
+          "type": "uint80"
+        },
+        {
+          "internalType": "int256",
+          "name": "_answer",
+          "type": "int256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "_startedAt",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "_updatedAt",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint80",
+          "name": "_answeredInRound",
+          "type": "uint80"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "latestTimestamp",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "_updatedAt",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "maxAgeBase",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "maxAgeQuote",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "quoteFeed",
+      "outputs": [
+        {
+          "internalType": "contract AggregatorV2V3Interface",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "version",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "pure",
+      "type": "function"
+    }
+  ],
+  "transactionHash": "0x7a26e46d8be89bb219743fd1ae271d86818646f21c6b4e104d51d091d72d4aa0",
+  "receipt": {
+    "to": null,
+    "from": "0x26D4333E2E5572A5609ddEDd65748F8F237042D9",
+    "contractAddress": "0xf4EECbCf98148D397435a019ba86BeAD1308CDd8",
+    "transactionIndex": 156,
+    "gasUsed": "597294",
+    "logsBloom": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "blockHash": "0xc3e5ec0dfca4b6f275594d132efa6d7fc841a40e37f9cefad774b95390da0507",
+    "transactionHash": "0x7a26e46d8be89bb219743fd1ae271d86818646f21c6b4e104d51d091d72d4aa0",
+    "logs": [],
+    "blockNumber": 26587110,
+    "cumulativeGasUsed": "11337581",
+    "status": 1,
+    "byzantium": true
+  },
+  "args": [
+    "0xdBE86F296613D562E8f7415f957BeBE43Df0499a",
+    "0xfdFD9C85aD200c506Cf9e21F1FD8dd01932FBB23",
+    8,
+    90000,
+    90000
+  ],
+  "numDeployments": 1,
+  "solcInputHash": "32f03648d32cbddd808acf31f3ee6706",
+  "metadata": "{\"compiler\":{\"version\":\"0.8.30+commit.73712a01\"},\"language\":\"Solidity\",\"output\":{\"abi\":[{\"inputs\":[{\"internalType\":\"contract AggregatorV2V3Interface\",\"name\":\"baseFeed_\",\"type\":\"address\"},{\"internalType\":\"contract AggregatorV2V3Interface\",\"name\":\"quoteFeed_\",\"type\":\"address\"},{\"internalType\":\"uint8\",\"name\":\"decimals_\",\"type\":\"uint8\"},{\"internalType\":\"uint256\",\"name\":\"maxAgeBase_\",\"type\":\"uint256\"},{\"internalType\":\"uint256\",\"name\":\"maxAgeQuote_\",\"type\":\"uint256\"}],\"stateMutability\":\"nonpayable\",\"type\":\"constructor\"},{\"inputs\":[],\"name\":\"HistoricalRoundsNotSupported\",\"type\":\"error\"},{\"inputs\":[],\"name\":\"InvalidMaxAge\",\"type\":\"error\"},{\"inputs\":[],\"name\":\"InvalidPrice\",\"type\":\"error\"},{\"inputs\":[],\"name\":\"InvalidTimestamp\",\"type\":\"error\"},{\"inputs\":[],\"name\":\"OutputDecimalsTooLow\",\"type\":\"error\"},{\"inputs\":[],\"name\":\"StalePrice\",\"type\":\"error\"},{\"inputs\":[],\"name\":\"ZeroAddress\",\"type\":\"error\"},{\"anonymous\":false,\"inputs\":[{\"indexed\":true,\"internalType\":\"int256\",\"name\":\"current\",\"type\":\"int256\"},{\"indexed\":true,\"internalType\":\"uint256\",\"name\":\"roundId\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"updatedAt\",\"type\":\"uint256\"}],\"name\":\"AnswerUpdated\",\"type\":\"event\"},{\"anonymous\":false,\"inputs\":[{\"indexed\":true,\"internalType\":\"uint256\",\"name\":\"roundId\",\"type\":\"uint256\"},{\"indexed\":true,\"internalType\":\"address\",\"name\":\"startedBy\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"startedAt\",\"type\":\"uint256\"}],\"name\":\"NewRound\",\"type\":\"event\"},{\"inputs\":[],\"name\":\"baseFeed\",\"outputs\":[{\"internalType\":\"contract AggregatorV2V3Interface\",\"name\":\"\",\"type\":\"address\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"decimals\",\"outputs\":[{\"internalType\":\"uint8\",\"name\":\"\",\"type\":\"uint8\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"description\",\"outputs\":[{\"internalType\":\"string\",\"name\":\"\",\"type\":\"string\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"name\":\"getAnswer\",\"outputs\":[{\"internalType\":\"int256\",\"name\":\"\",\"type\":\"int256\"}],\"stateMutability\":\"pure\",\"type\":\"function\"},{\"inputs\":[{\"internalType\":\"uint80\",\"name\":\"\",\"type\":\"uint80\"}],\"name\":\"getRoundData\",\"outputs\":[{\"internalType\":\"uint80\",\"name\":\"\",\"type\":\"uint80\"},{\"internalType\":\"int256\",\"name\":\"\",\"type\":\"int256\"},{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"},{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"},{\"internalType\":\"uint80\",\"name\":\"\",\"type\":\"uint80\"}],\"stateMutability\":\"pure\",\"type\":\"function\"},{\"inputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"name\":\"getTimestamp\",\"outputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"stateMutability\":\"pure\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"latestAnswer\",\"outputs\":[{\"internalType\":\"int256\",\"name\":\"_answer\",\"type\":\"int256\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"latestRound\",\"outputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"stateMutability\":\"pure\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"latestRoundData\",\"outputs\":[{\"internalType\":\"uint80\",\"name\":\"_roundId\",\"type\":\"uint80\"},{\"internalType\":\"int256\",\"name\":\"_answer\",\"type\":\"int256\"},{\"internalType\":\"uint256\",\"name\":\"_startedAt\",\"type\":\"uint256\"},{\"internalType\":\"uint256\",\"name\":\"_updatedAt\",\"type\":\"uint256\"},{\"internalType\":\"uint80\",\"name\":\"_answeredInRound\",\"type\":\"uint80\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"latestTimestamp\",\"outputs\":[{\"internalType\":\"uint256\",\"name\":\"_updatedAt\",\"type\":\"uint256\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"maxAgeBase\",\"outputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"maxAgeQuote\",\"outputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"quoteFeed\",\"outputs\":[{\"internalType\":\"contract AggregatorV2V3Interface\",\"name\":\"\",\"type\":\"address\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"version\",\"outputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"stateMutability\":\"pure\",\"type\":\"function\"}],\"devdoc\":{\"kind\":\"dev\",\"methods\":{\"constructor\":{\"params\":{\"baseFeed_\":\"Chainlink feed for the base asset (e.g. cbBTC/USD, hemiBTC/USD).\",\"decimals_\":\"Decimal precision of the derived output feed (minimum 8).\",\"maxAgeBase_\":\"Max age (seconds) of a baseFeed answer: its heartbeat plus a buffer.\",\"maxAgeQuote_\":\"Max age (seconds) of a quoteFeed answer: its heartbeat plus a buffer.\",\"quoteFeed_\":\"Chainlink feed for the quote asset (e.g. BTC/USD).\"}},\"getAnswer(uint256)\":{\"details\":\"Not supported: round IDs are independent across two feeds and cannot be correlated.\"},\"getRoundData(uint80)\":{\"details\":\"Not supported: round IDs are independent across two feeds and cannot be correlated.\"},\"getTimestamp(uint256)\":{\"details\":\"Not supported: round IDs are independent across two feeds and cannot be correlated.\"},\"latestRound()\":{\"details\":\"Always returns 1 \\u2014 consistent with the synthetic roundId returned by latestRoundData.\"},\"latestRoundData()\":{\"details\":\"roundId and answeredInRound are always 1 \\u2014 this feed has no real round system; the      constant 1 satisfies consumers that check answeredInRound > 0.      startedAt equals updatedAt (roundAge = 0) because derivation is instantaneous.      updatedAt is the minimum of both feeds' updatedAt to reflect the least-fresh source.\"}},\"stateVariables\":{\"_numeratorScale\":{\"details\":\"result = (basePrice * _numeratorScale) / (quotePrice * _denominatorScale)      _numeratorScale   = 10^(d_quote + d_out)      _denominatorScale = 10^d_base      Kept separate to avoid negative exponents when feed decimals differ.\"}},\"title\":\"DerivedPriceFeedAdapter\",\"version\":1},\"userdoc\":{\"kind\":\"user\",\"methods\":{\"baseFeed()\":{\"notice\":\"Chainlink feed for the base asset (e.g. cbBTC/USD).\"},\"maxAgeBase()\":{\"notice\":\"Max age (seconds) of a baseFeed answer.\"},\"maxAgeQuote()\":{\"notice\":\"Max age (seconds) of a quoteFeed answer.\"},\"quoteFeed()\":{\"notice\":\"Chainlink feed for the quote asset, sharing the same intermediate as baseFeed         (e.g. BTC/USD).\"}},\"notice\":\"Derives a base/quote price from two Chainlink feeds that share a common intermediate:         base/quote = (base/X) / (quote/X)         E.g. cbBTC/BTC from cbBTC/USD and BTC/USD, or hemiBTC/BTC from hemiBTC/USD and BTC/USD.         Feeds may have different decimal precisions; output decimals are set at deployment.         Historical round queries are not supported; only latest-price methods are meaningful         for a derived feed whose two sources update on independent schedules.         Each source has its own max age, set from its heartbeat. A heartbeat change needs a redeploy.         The consumer's stale period must be at least max(maxAgeBase, maxAgeQuote); it is only a backstop.\",\"version\":1}},\"settings\":{\"compilationTarget\":{\"src/DerivedPriceFeedAdapter.sol\":\"DerivedPriceFeedAdapter\"},\"evmVersion\":\"cancun\",\"libraries\":{},\"metadata\":{\"bytecodeHash\":\"ipfs\",\"useLiteralContent\":true},\"optimizer\":{\"enabled\":true,\"runs\":200},\"remappings\":[]},\"sources\":{\"@chainlink/contracts/interfaces/feeds/AggregatorInterface.sol\":{\"content\":\"// SPDX-License-Identifier: MIT\\npragma solidity >=0.6.2 <0.9.0;\\n\\ninterface AggregatorInterface {\\n  function latestAnswer() external view returns (int256);\\n\\n  function latestTimestamp() external view returns (uint256);\\n\\n  function latestRound() external view returns (uint256);\\n\\n  function getAnswer(uint256 roundId) external view returns (int256);\\n\\n  function getTimestamp(uint256 roundId) external view returns (uint256);\\n\\n  event AnswerUpdated(int256 indexed current, uint256 indexed roundId, uint256 updatedAt);\\n\\n  event NewRound(uint256 indexed roundId, address indexed startedBy, uint256 startedAt);\\n}\\n\",\"keccak256\":\"0x7136ab15edbae4d2826e8fb39d299642d7a2b54273bdcdbb1aa244bdde5c4b51\",\"license\":\"MIT\"},\"@chainlink/contracts/interfaces/feeds/AggregatorV2V3Interface.sol\":{\"content\":\"// SPDX-License-Identifier: MIT\\npragma solidity >=0.6.2 <0.9.0;\\n\\nimport \\\"./AggregatorInterface.sol\\\";\\nimport \\\"./AggregatorV3Interface.sol\\\";\\n\\ninterface AggregatorV2V3Interface is AggregatorInterface, AggregatorV3Interface {}\\n\",\"keccak256\":\"0xa3d940acf4e60a90c8ee5ee98d872898d3c71146065b33b791811eda2edd82c3\",\"license\":\"MIT\"},\"@chainlink/contracts/interfaces/feeds/AggregatorV3Interface.sol\":{\"content\":\"// SPDX-License-Identifier: MIT\\npragma solidity >=0.6.2 <0.9.0;\\n\\ninterface AggregatorV3Interface {\\n  function decimals() external view returns (uint8);\\n  function description() external view returns (string memory);\\n  function version() external view returns (uint256);\\n  function getRoundData(uint80 _roundId) external view returns (\\n    uint80 roundId,\\n    int256 answer,\\n    uint256 startedAt,\\n    uint256 updatedAt,\\n    uint80 answeredInRound\\n  );\\n  function latestRoundData() external view returns (\\n    uint80 roundId,\\n    int256 answer,\\n    uint256 startedAt,\\n    uint256 updatedAt,\\n    uint80 answeredInRound\\n  );\\n}\\n\",\"keccak256\":\"0x0361fb94a95f5bba799ca6f389dac25745a4333f730360c2aac0af475bd5dbd7\",\"license\":\"MIT\"},\"src/DerivedPriceFeedAdapter.sol\":{\"content\":\"// SPDX-License-Identifier: MIT\\n\\npragma solidity 0.8.30;\\n\\nimport {\\n    AggregatorInterface,\\n    AggregatorV3Interface,\\n    AggregatorV2V3Interface\\n} from \\\"@chainlink/contracts/interfaces/feeds/AggregatorV2V3Interface.sol\\\";\\n\\n/// @title DerivedPriceFeedAdapter\\n/// @notice Derives a base/quote price from two Chainlink feeds that share a common intermediate:\\n///         base/quote = (base/X) / (quote/X)\\n///         E.g. cbBTC/BTC from cbBTC/USD and BTC/USD, or hemiBTC/BTC from hemiBTC/USD and BTC/USD.\\n///         Feeds may have different decimal precisions; output decimals are set at deployment.\\n///         Historical round queries are not supported; only latest-price methods are meaningful\\n///         for a derived feed whose two sources update on independent schedules.\\n///         Each source has its own max age, set from its heartbeat. A heartbeat change needs a redeploy.\\n///         The consumer's stale period must be at least max(maxAgeBase, maxAgeQuote); it is only a backstop.\\ncontract DerivedPriceFeedAdapter is AggregatorV2V3Interface {\\n    error ZeroAddress();\\n    error InvalidPrice();\\n    error OutputDecimalsTooLow();\\n    error HistoricalRoundsNotSupported();\\n    error InvalidTimestamp();\\n    error InvalidMaxAge();\\n    error StalePrice();\\n\\n    /// @notice Chainlink feed for the base asset (e.g. cbBTC/USD).\\n    AggregatorV2V3Interface public immutable baseFeed;\\n\\n    /// @notice Chainlink feed for the quote asset, sharing the same intermediate as baseFeed\\n    ///         (e.g. BTC/USD).\\n    AggregatorV2V3Interface public immutable quoteFeed;\\n\\n    /// @notice Max age (seconds) of a baseFeed answer.\\n    uint256 public immutable maxAgeBase;\\n\\n    /// @notice Max age (seconds) of a quoteFeed answer.\\n    uint256 public immutable maxAgeQuote;\\n\\n    uint8 private immutable _decimals;\\n\\n    /// @dev result = (basePrice * _numeratorScale) / (quotePrice * _denominatorScale)\\n    ///      _numeratorScale   = 10^(d_quote + d_out)\\n    ///      _denominatorScale = 10^d_base\\n    ///      Kept separate to avoid negative exponents when feed decimals differ.\\n    int256 private immutable _numeratorScale;\\n    int256 private immutable _denominatorScale;\\n\\n    /// @param baseFeed_   Chainlink feed for the base asset (e.g. cbBTC/USD, hemiBTC/USD).\\n    /// @param quoteFeed_  Chainlink feed for the quote asset (e.g. BTC/USD).\\n    /// @param decimals_   Decimal precision of the derived output feed (minimum 8).\\n    /// @param maxAgeBase_  Max age (seconds) of a baseFeed answer: its heartbeat plus a buffer.\\n    /// @param maxAgeQuote_ Max age (seconds) of a quoteFeed answer: its heartbeat plus a buffer.\\n    constructor(\\n        AggregatorV2V3Interface baseFeed_,\\n        AggregatorV2V3Interface quoteFeed_,\\n        uint8 decimals_,\\n        uint256 maxAgeBase_,\\n        uint256 maxAgeQuote_\\n    ) {\\n        if (address(baseFeed_) == address(0) || address(quoteFeed_) == address(0)) {\\n            revert ZeroAddress();\\n        }\\n        if (decimals_ < 8) revert OutputDecimalsTooLow();\\n        if (maxAgeBase_ == 0 || maxAgeQuote_ == 0) revert InvalidMaxAge();\\n        baseFeed = baseFeed_;\\n        quoteFeed = quoteFeed_;\\n        maxAgeBase = maxAgeBase_;\\n        maxAgeQuote = maxAgeQuote_;\\n        _decimals = decimals_;\\n        _numeratorScale = int256(10 ** uint256(quoteFeed_.decimals() + decimals_));\\n        _denominatorScale = int256(10 ** uint256(baseFeed_.decimals()));\\n    }\\n\\n    /// @inheritdoc AggregatorV3Interface\\n    function decimals() external view returns (uint8) {\\n        return _decimals;\\n    }\\n\\n    /// @inheritdoc AggregatorV3Interface\\n    function description() external view returns (string memory) {\\n        return string.concat(baseFeed.description(), \\\" / \\\", quoteFeed.description(), \\\" derived\\\");\\n    }\\n\\n    /// @inheritdoc AggregatorV3Interface\\n    function version() external pure returns (uint256) {\\n        return 1;\\n    }\\n\\n    /// @inheritdoc AggregatorV3Interface\\n    /// @dev roundId and answeredInRound are always 1 \\u2014 this feed has no real round system; the\\n    ///      constant 1 satisfies consumers that check answeredInRound > 0.\\n    ///      startedAt equals updatedAt (roundAge = 0) because derivation is instantaneous.\\n    ///      updatedAt is the minimum of both feeds' updatedAt to reflect the least-fresh source.\\n    function latestRoundData()\\n        external\\n        view\\n        returns (uint80 _roundId, int256 _answer, uint256 _startedAt, uint256 _updatedAt, uint80 _answeredInRound)\\n    {\\n        (_answer, _updatedAt) = _latest();\\n        return (1, _answer, _updatedAt, _updatedAt, 1);\\n    }\\n\\n    /// @inheritdoc AggregatorV3Interface\\n    /// @dev Not supported: round IDs are independent across two feeds and cannot be correlated.\\n    function getRoundData(uint80) external pure returns (uint80, int256, uint256, uint256, uint80) {\\n        revert HistoricalRoundsNotSupported();\\n    }\\n\\n    /// @inheritdoc AggregatorInterface\\n    function latestAnswer() external view returns (int256 _answer) {\\n        (_answer,) = _latest();\\n    }\\n\\n    /// @inheritdoc AggregatorInterface\\n    function latestTimestamp() external view returns (uint256 _updatedAt) {\\n        (, _updatedAt) = _latest();\\n    }\\n\\n    /// @inheritdoc AggregatorInterface\\n    /// @dev Always returns 1 \\u2014 consistent with the synthetic roundId returned by latestRoundData.\\n    function latestRound() external pure returns (uint256) {\\n        return 1;\\n    }\\n\\n    /// @inheritdoc AggregatorInterface\\n    /// @dev Not supported: round IDs are independent across two feeds and cannot be correlated.\\n    function getAnswer(uint256) external pure returns (int256) {\\n        revert HistoricalRoundsNotSupported();\\n    }\\n\\n    /// @inheritdoc AggregatorInterface\\n    /// @dev Not supported: round IDs are independent across two feeds and cannot be correlated.\\n    function getTimestamp(uint256) external pure returns (uint256) {\\n        revert HistoricalRoundsNotSupported();\\n    }\\n\\n    function _latest() private view returns (int256 _answer, uint256 _updatedAt) {\\n        (, int256 _basePrice,, uint256 _baseUpdatedAt,) = baseFeed.latestRoundData();\\n        (, int256 _quotePrice,, uint256 _quoteUpdatedAt,) = quoteFeed.latestRoundData();\\n        _checkTimestamp(_baseUpdatedAt, maxAgeBase);\\n        _checkTimestamp(_quoteUpdatedAt, maxAgeQuote);\\n        _answer = _derive(_basePrice, _quotePrice);\\n        _updatedAt = _baseUpdatedAt < _quoteUpdatedAt ? _baseUpdatedAt : _quoteUpdatedAt;\\n    }\\n\\n    function _derive(int256 basePrice_, int256 quotePrice_) private view returns (int256 _result) {\\n        if (basePrice_ <= 0 || quotePrice_ <= 0) revert InvalidPrice();\\n        _result = (basePrice_ * _numeratorScale) / (quotePrice_ * _denominatorScale);\\n        if (_result <= 0) revert InvalidPrice();\\n    }\\n\\n    /// @dev Checks each source before the min(): a valid timestamp must not hide a zero, future or stale one.\\n    function _checkTimestamp(uint256 updatedAt_, uint256 maxAge_) private view {\\n        if (updatedAt_ == 0 || updatedAt_ > block.timestamp) revert InvalidTimestamp();\\n        if (block.timestamp - updatedAt_ > maxAge_) revert StalePrice();\\n    }\\n}\\n\",\"keccak256\":\"0x20fc3ed459355cd6eca5e1e54e93c605950602382c726651f26dd1185097df94\",\"license\":\"MIT\"}},\"version\":1}",
+  "bytecode": "0x610160604052348015610010575f5ffd5b50604051610d6f380380610d6f83398101604081905261002f91610206565b6001600160a01b038516158061004c57506001600160a01b038416155b1561006a5760405163d92e233d60e01b815260040160405180910390fd5b60088360ff16101561008f57604051631dee115160e31b815260040160405180910390fd5b81158061009a575080155b156100b85760405163225d34a960e21b815260040160405180910390fd5b6001600160a01b03808616608052841660a081905260c083905260e082905260ff8416610100526040805163313ce56760e01b8152905185929163313ce5679160048083019260209291908290030181865afa15801561011a573d5f5f3e3d5ffd5b505050506040513d601f19601f8201168201806040525081019061013e9190610258565b610148919061028c565b6101569060ff16600a61038e565b6101208181525050846001600160a01b031663313ce5676040518163ffffffff1660e01b8152600401602060405180830381865afa15801561019a573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906101be9190610258565b6101cc9060ff16600a61038e565b61014052506103999350505050565b80516001600160a01b03811681146101f1575f5ffd5b919050565b805160ff811681146101f1575f5ffd5b5f5f5f5f5f60a0868803121561021a575f5ffd5b610223866101db565b9450610231602087016101db565b935061023f604087016101f6565b6060870151608090970151959894975095949392505050565b5f60208284031215610268575f5ffd5b610271826101f6565b9392505050565b634e487b7160e01b5f52601160045260245ffd5b60ff81811683821601908111156102a5576102a5610278565b92915050565b6001815b60018411156102e6578085048111156102ca576102ca610278565b60018416156102d857908102905b60019390931c9280026102af565b935093915050565b5f826102fc575060016102a5565b8161030857505f6102a5565b816001811461031e576002811461032857610344565b60019150506102a5565b60ff84111561033957610339610278565b50506001821b6102a5565b5060208310610133831016604e8410600b8410161715610367575081810a6102a5565b6103735f1984846102ab565b805f190482111561038657610386610278565b029392505050565b5f61027183836102ee565b60805160a05160c05160e05161010051610120516101405161095c6104135f395f61062901525f61065301525f60f001525f8181610124015261055601525f818161017d015261052c01525f81816101ac0152818161030701526104a101525f8181610250015281816102850152610418015261095c5ff3fe608060405234801561000f575f5ffd5b50600436106100e5575f3560e01c80638205bf6a11610088578063b5ab58dc11610063578063b5ab58dc14610230578063b633620c14610230578063feaf968c14610243578063fed0f8551461024b575f5ffd5b80638205bf6a1461019f57806389a71afe146101a75780639a6fc8f5146101e6575f5ffd5b806354fd4d50116100c357806354fd4d501461015c578063668a0f021461015c5780637284e416146101635780637f1abb9914610178575f5ffd5b8063313ce567146100e957806341a4d1281461011f57806350d25bcd14610154575b5f5ffd5b60405160ff7f00000000000000000000000000000000000000000000000000000000000000001681526020015b60405180910390f35b6101467f000000000000000000000000000000000000000000000000000000000000000081565b604051908152602001610116565b610146610272565b6001610146565b61016b610281565b60405161011691906106a3565b6101467f000000000000000000000000000000000000000000000000000000000000000081565b6101466103ac565b6101ce7f000000000000000000000000000000000000000000000000000000000000000081565b6040516001600160a01b039091168152602001610116565b6101f96101f43660046106f2565b6103bb565b6040805169ffffffffffffffffffff968716815260208101959095528401929092526060830152909116608082015260a001610116565b61014661023e366004610714565b6103d9565b6101f96103f3565b6101ce7f000000000000000000000000000000000000000000000000000000000000000081565b5f61027b610412565b50919050565b60607f00000000000000000000000000000000000000000000000000000000000000006001600160a01b0316637284e4166040518163ffffffff1660e01b81526004015f60405180830381865afa1580156102de573d5f5f3e3d5ffd5b505050506040513d5f823e601f3d908101601f19168201604052610305919081019061073f565b7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b0316637284e4166040518163ffffffff1660e01b81526004015f60405180830381865afa158015610360573d5f5f3e3d5ffd5b505050506040513d5f823e601f3d908101601f19168201604052610387919081019061073f565b604051602001610398929190610809565b604051602081830303815290604052905090565b5f6103b5610412565b92915050565b5f5f5f5f5f6040516315e2f73160e11b815260040160405180910390fd5b5f6040516315e2f73160e11b815260040160405180910390fd5b5f5f5f5f5f610400610412565b60019791965094508493508692509050565b5f5f5f5f7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b031663feaf968c6040518163ffffffff1660e01b815260040160a060405180830381865afa158015610472573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906104969190610844565b509350509250505f5f7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b031663feaf968c6040518163ffffffff1660e01b815260040160a060405180830381865afa1580156104fb573d5f5f3e3d5ffd5b505050506040513d601f19601f8201168201806040525081019061051f9190610844565b50935050925050610550837f000000000000000000000000000000000000000000000000000000000000000061059f565b61057a817f000000000000000000000000000000000000000000000000000000000000000061059f565b61058484836105f7565b95508083106105935780610595565b825b9450505050509091565b8115806105ab57504282115b156105c95760405163b7d0949760e01b815260040160405180910390fd5b806105d483426108ac565b11156105f357604051630cd5fa0760e11b815260040160405180910390fd5b5050565b5f5f8313158061060757505f8213155b156106245760405162bfc92160e01b815260040160405180910390fd5b61064e7f0000000000000000000000000000000000000000000000000000000000000000836108bf565b6106787f0000000000000000000000000000000000000000000000000000000000000000856108bf565b61068291906108ee565b90505f81136103b55760405162bfc92160e01b815260040160405180910390fd5b602081525f82518060208401528060208501604085015e5f604082850101526040601f19601f83011684010191505092915050565b69ffffffffffffffffffff811681146106ef575f5ffd5b50565b5f60208284031215610702575f5ffd5b813561070d816106d8565b9392505050565b5f60208284031215610724575f5ffd5b5035919050565b634e487b7160e01b5f52604160045260245ffd5b5f6020828403121561074f575f5ffd5b815167ffffffffffffffff811115610765575f5ffd5b8201601f81018413610775575f5ffd5b805167ffffffffffffffff81111561078f5761078f61072b565b604051601f8201601f19908116603f0116810167ffffffffffffffff811182821017156107be576107be61072b565b6040528181528282016020018610156107d5575f5ffd5b8160208401602083015e5f91810160200191909152949350505050565b5f81518060208401855e5f93019283525090919050565b5f61081482856107f2565b6201017960ed1b815261082a60038201856107f2565b670819195c9a5d995960c21b815260080195945050505050565b5f5f5f5f5f60a08688031215610858575f5ffd5b8551610863816106d8565b60208701516040880151606089015160808a01519398509196509450925061088a816106d8565b809150509295509295909350565b634e487b7160e01b5f52601160045260245ffd5b818103818111156103b5576103b5610898565b8082025f8212600160ff1b841416156108da576108da610898565b81810583148215176103b5576103b5610898565b5f8261090857634e487b7160e01b5f52601260045260245ffd5b600160ff1b82145f198414161561092157610921610898565b50059056fea2646970667358221220dbe918d9166e60c782acb315174233084cb00aac609885798ecff9f15cf6efb764736f6c634300081e0033",
+  "deployedBytecode": "0x608060405234801561000f575f5ffd5b50600436106100e5575f3560e01c80638205bf6a11610088578063b5ab58dc11610063578063b5ab58dc14610230578063b633620c14610230578063feaf968c14610243578063fed0f8551461024b575f5ffd5b80638205bf6a1461019f57806389a71afe146101a75780639a6fc8f5146101e6575f5ffd5b806354fd4d50116100c357806354fd4d501461015c578063668a0f021461015c5780637284e416146101635780637f1abb9914610178575f5ffd5b8063313ce567146100e957806341a4d1281461011f57806350d25bcd14610154575b5f5ffd5b60405160ff7f00000000000000000000000000000000000000000000000000000000000000001681526020015b60405180910390f35b6101467f000000000000000000000000000000000000000000000000000000000000000081565b604051908152602001610116565b610146610272565b6001610146565b61016b610281565b60405161011691906106a3565b6101467f000000000000000000000000000000000000000000000000000000000000000081565b6101466103ac565b6101ce7f000000000000000000000000000000000000000000000000000000000000000081565b6040516001600160a01b039091168152602001610116565b6101f96101f43660046106f2565b6103bb565b6040805169ffffffffffffffffffff968716815260208101959095528401929092526060830152909116608082015260a001610116565b61014661023e366004610714565b6103d9565b6101f96103f3565b6101ce7f000000000000000000000000000000000000000000000000000000000000000081565b5f61027b610412565b50919050565b60607f00000000000000000000000000000000000000000000000000000000000000006001600160a01b0316637284e4166040518163ffffffff1660e01b81526004015f60405180830381865afa1580156102de573d5f5f3e3d5ffd5b505050506040513d5f823e601f3d908101601f19168201604052610305919081019061073f565b7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b0316637284e4166040518163ffffffff1660e01b81526004015f60405180830381865afa158015610360573d5f5f3e3d5ffd5b505050506040513d5f823e601f3d908101601f19168201604052610387919081019061073f565b604051602001610398929190610809565b604051602081830303815290604052905090565b5f6103b5610412565b92915050565b5f5f5f5f5f6040516315e2f73160e11b815260040160405180910390fd5b5f6040516315e2f73160e11b815260040160405180910390fd5b5f5f5f5f5f610400610412565b60019791965094508493508692509050565b5f5f5f5f7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b031663feaf968c6040518163ffffffff1660e01b815260040160a060405180830381865afa158015610472573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906104969190610844565b509350509250505f5f7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b031663feaf968c6040518163ffffffff1660e01b815260040160a060405180830381865afa1580156104fb573d5f5f3e3d5ffd5b505050506040513d601f19601f8201168201806040525081019061051f9190610844565b50935050925050610550837f000000000000000000000000000000000000000000000000000000000000000061059f565b61057a817f000000000000000000000000000000000000000000000000000000000000000061059f565b61058484836105f7565b95508083106105935780610595565b825b9450505050509091565b8115806105ab57504282115b156105c95760405163b7d0949760e01b815260040160405180910390fd5b806105d483426108ac565b11156105f357604051630cd5fa0760e11b815260040160405180910390fd5b5050565b5f5f8313158061060757505f8213155b156106245760405162bfc92160e01b815260040160405180910390fd5b61064e7f0000000000000000000000000000000000000000000000000000000000000000836108bf565b6106787f0000000000000000000000000000000000000000000000000000000000000000856108bf565b61068291906108ee565b90505f81136103b55760405162bfc92160e01b815260040160405180910390fd5b602081525f82518060208401528060208501604085015e5f604082850101526040601f19601f83011684010191505092915050565b69ffffffffffffffffffff811681146106ef575f5ffd5b50565b5f60208284031215610702575f5ffd5b813561070d816106d8565b9392505050565b5f60208284031215610724575f5ffd5b5035919050565b634e487b7160e01b5f52604160045260245ffd5b5f6020828403121561074f575f5ffd5b815167ffffffffffffffff811115610765575f5ffd5b8201601f81018413610775575f5ffd5b805167ffffffffffffffff81111561078f5761078f61072b565b604051601f8201601f19908116603f0116810167ffffffffffffffff811182821017156107be576107be61072b565b6040528181528282016020018610156107d5575f5ffd5b8160208401602083015e5f91810160200191909152949350505050565b5f81518060208401855e5f93019283525090919050565b5f61081482856107f2565b6201017960ed1b815261082a60038201856107f2565b670819195c9a5d995960c21b815260080195945050505050565b5f5f5f5f5f60a08688031215610858575f5ffd5b8551610863816106d8565b60208701516040880151606089015160808a01519398509196509450925061088a816106d8565b809150509295509295909350565b634e487b7160e01b5f52601160045260245ffd5b818103818111156103b5576103b5610898565b8082025f8212600160ff1b841416156108da576108da610898565b81810583148215176103b5576103b5610898565b5f8261090857634e487b7160e01b5f52601260045260245ffd5b600160ff1b82145f198414161561092157610921610898565b50059056fea2646970667358221220dbe918d9166e60c782acb315174233084cb00aac609885798ecff9f15cf6efb764736f6c634300081e0033",
+  "devdoc": {
+    "kind": "dev",
+    "methods": {
+      "constructor": {
+        "params": {
+          "baseFeed_": "Chainlink feed for the base asset (e.g. cbBTC/USD, hemiBTC/USD).",
+          "decimals_": "Decimal precision of the derived output feed (minimum 8).",
+          "maxAgeBase_": "Max age (seconds) of a baseFeed answer: its heartbeat plus a buffer.",
+          "maxAgeQuote_": "Max age (seconds) of a quoteFeed answer: its heartbeat plus a buffer.",
+          "quoteFeed_": "Chainlink feed for the quote asset (e.g. BTC/USD)."
+        }
+      },
+      "getAnswer(uint256)": {
+        "details": "Not supported: round IDs are independent across two feeds and cannot be correlated."
+      },
+      "getRoundData(uint80)": {
+        "details": "Not supported: round IDs are independent across two feeds and cannot be correlated."
+      },
+      "getTimestamp(uint256)": {
+        "details": "Not supported: round IDs are independent across two feeds and cannot be correlated."
+      },
+      "latestRound()": {
+        "details": "Always returns 1 — consistent with the synthetic roundId returned by latestRoundData."
+      },
+      "latestRoundData()": {
+        "details": "roundId and answeredInRound are always 1 — this feed has no real round system; the      constant 1 satisfies consumers that check answeredInRound > 0.      startedAt equals updatedAt (roundAge = 0) because derivation is instantaneous.      updatedAt is the minimum of both feeds' updatedAt to reflect the least-fresh source."
+      }
+    },
+    "stateVariables": {
+      "_numeratorScale": {
+        "details": "result = (basePrice * _numeratorScale) / (quotePrice * _denominatorScale)      _numeratorScale   = 10^(d_quote + d_out)      _denominatorScale = 10^d_base      Kept separate to avoid negative exponents when feed decimals differ."
+      }
+    },
+    "title": "DerivedPriceFeedAdapter",
+    "version": 1
+  },
+  "userdoc": {
+    "kind": "user",
+    "methods": {
+      "baseFeed()": {
+        "notice": "Chainlink feed for the base asset (e.g. cbBTC/USD)."
+      },
+      "maxAgeBase()": {
+        "notice": "Max age (seconds) of a baseFeed answer."
+      },
+      "maxAgeQuote()": {
+        "notice": "Max age (seconds) of a quoteFeed answer."
+      },
+      "quoteFeed()": {
+        "notice": "Chainlink feed for the quote asset, sharing the same intermediate as baseFeed         (e.g. BTC/USD)."
+      }
+    },
+    "notice": "Derives a base/quote price from two Chainlink feeds that share a common intermediate:         base/quote = (base/X) / (quote/X)         E.g. cbBTC/BTC from cbBTC/USD and BTC/USD, or hemiBTC/BTC from hemiBTC/USD and BTC/USD.         Feeds may have different decimal precisions; output decimals are set at deployment.         Historical round queries are not supported; only latest-price methods are meaningful         for a derived feed whose two sources update on independent schedules.         Each source has its own max age, set from its heartbeat. A heartbeat change needs a redeploy.         The consumer's stale period must be at least max(maxAgeBase, maxAgeQuote); it is only a backstop.",
+    "version": 1
+  },
+  "storageLayout": {
+    "storage": [],
+    "types": null
+  }
+}

@@ -1,0 +1,459 @@
+{
+  "address": "0xAe9118A08a0686c43b6FAd3B9Cb917EcC0010eA2",
+  "abi": [
+    {
+      "inputs": [
+        {
+          "internalType": "contract ICurveStableSwapNG",
+          "name": "pool_",
+          "type": "address"
+        },
+        {
+          "internalType": "address",
+          "name": "baseToken_",
+          "type": "address"
+        },
+        {
+          "internalType": "uint256",
+          "name": "baseIndex_",
+          "type": "uint256"
+        },
+        {
+          "internalType": "address",
+          "name": "quoteToken_",
+          "type": "address"
+        },
+        {
+          "internalType": "uint256",
+          "name": "quoteIndex_",
+          "type": "uint256"
+        },
+        {
+          "internalType": "contract AggregatorV2V3Interface",
+          "name": "quoteFeed_",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "nonpayable",
+      "type": "constructor"
+    },
+    {
+      "inputs": [],
+      "name": "CoinMismatch",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "HistoricalRoundsNotSupported",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "InvalidPrice",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "NotPlainCoin",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "SameCoin",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "ZeroAddress",
+      "type": "error"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "int256",
+          "name": "current",
+          "type": "int256"
+        },
+        {
+          "indexed": true,
+          "internalType": "uint256",
+          "name": "roundId",
+          "type": "uint256"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "updatedAt",
+          "type": "uint256"
+        }
+      ],
+      "name": "AnswerUpdated",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "uint256",
+          "name": "roundId",
+          "type": "uint256"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "startedBy",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "startedAt",
+          "type": "uint256"
+        }
+      ],
+      "name": "NewRound",
+      "type": "event"
+    },
+    {
+      "inputs": [],
+      "name": "baseIndex",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "decimals",
+      "outputs": [
+        {
+          "internalType": "uint8",
+          "name": "",
+          "type": "uint8"
+        }
+      ],
+      "stateMutability": "pure",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "description",
+      "outputs": [
+        {
+          "internalType": "string",
+          "name": "",
+          "type": "string"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "emaRatio",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "name": "getAnswer",
+      "outputs": [
+        {
+          "internalType": "int256",
+          "name": "",
+          "type": "int256"
+        }
+      ],
+      "stateMutability": "pure",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint80",
+          "name": "",
+          "type": "uint80"
+        }
+      ],
+      "name": "getRoundData",
+      "outputs": [
+        {
+          "internalType": "uint80",
+          "name": "",
+          "type": "uint80"
+        },
+        {
+          "internalType": "int256",
+          "name": "",
+          "type": "int256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint80",
+          "name": "",
+          "type": "uint80"
+        }
+      ],
+      "stateMutability": "pure",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "name": "getTimestamp",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "pure",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "latestAnswer",
+      "outputs": [
+        {
+          "internalType": "int256",
+          "name": "",
+          "type": "int256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "latestRound",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "pure",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "latestRoundData",
+      "outputs": [
+        {
+          "internalType": "uint80",
+          "name": "_roundId",
+          "type": "uint80"
+        },
+        {
+          "internalType": "int256",
+          "name": "_answer",
+          "type": "int256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "_startedAt",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "_updatedAt",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint80",
+          "name": "_answeredInRound",
+          "type": "uint80"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "latestTimestamp",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "pool",
+      "outputs": [
+        {
+          "internalType": "contract ICurveStableSwapNG",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "quoteFeed",
+      "outputs": [
+        {
+          "internalType": "contract AggregatorV2V3Interface",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "quoteIndex",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "version",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "pure",
+      "type": "function"
+    }
+  ],
+  "transactionHash": "0x2468833ecacbb3ab318992e249e4d4159bea1bb1f8f770f5e46735c080bb6b6a",
+  "receipt": {
+    "to": null,
+    "from": "0x26D4333E2E5572A5609ddEDd65748F8F237042D9",
+    "contractAddress": "0xAe9118A08a0686c43b6FAd3B9Cb917EcC0010eA2",
+    "transactionIndex": 39,
+    "gasUsed": "771552",
+    "logsBloom": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "blockHash": "0xbf2a1588457d8fcee130d9aa80d12c598b44af6d2f66ed237cc7ad191ca4badc",
+    "transactionHash": "0x2468833ecacbb3ab318992e249e4d4159bea1bb1f8f770f5e46735c080bb6b6a",
+    "logs": [],
+    "blockNumber": 26587116,
+    "cumulativeGasUsed": "3845489",
+    "status": 1,
+    "byzantium": true
+  },
+  "args": [
+    "0x4f493B7dE8aAC7d55F71853688b1F7C8F0243C85",
+    "0xdAC17F958D2ee523a2206206994597C13D831ec7",
+    1,
+    "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+    0,
+    "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6"
+  ],
+  "numDeployments": 1,
+  "solcInputHash": "32f03648d32cbddd808acf31f3ee6706",
+  "metadata": "{\"compiler\":{\"version\":\"0.8.30+commit.73712a01\"},\"language\":\"Solidity\",\"output\":{\"abi\":[{\"inputs\":[{\"internalType\":\"contract ICurveStableSwapNG\",\"name\":\"pool_\",\"type\":\"address\"},{\"internalType\":\"address\",\"name\":\"baseToken_\",\"type\":\"address\"},{\"internalType\":\"uint256\",\"name\":\"baseIndex_\",\"type\":\"uint256\"},{\"internalType\":\"address\",\"name\":\"quoteToken_\",\"type\":\"address\"},{\"internalType\":\"uint256\",\"name\":\"quoteIndex_\",\"type\":\"uint256\"},{\"internalType\":\"contract AggregatorV2V3Interface\",\"name\":\"quoteFeed_\",\"type\":\"address\"}],\"stateMutability\":\"nonpayable\",\"type\":\"constructor\"},{\"inputs\":[],\"name\":\"CoinMismatch\",\"type\":\"error\"},{\"inputs\":[],\"name\":\"HistoricalRoundsNotSupported\",\"type\":\"error\"},{\"inputs\":[],\"name\":\"InvalidPrice\",\"type\":\"error\"},{\"inputs\":[],\"name\":\"NotPlainCoin\",\"type\":\"error\"},{\"inputs\":[],\"name\":\"SameCoin\",\"type\":\"error\"},{\"inputs\":[],\"name\":\"ZeroAddress\",\"type\":\"error\"},{\"anonymous\":false,\"inputs\":[{\"indexed\":true,\"internalType\":\"int256\",\"name\":\"current\",\"type\":\"int256\"},{\"indexed\":true,\"internalType\":\"uint256\",\"name\":\"roundId\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"updatedAt\",\"type\":\"uint256\"}],\"name\":\"AnswerUpdated\",\"type\":\"event\"},{\"anonymous\":false,\"inputs\":[{\"indexed\":true,\"internalType\":\"uint256\",\"name\":\"roundId\",\"type\":\"uint256\"},{\"indexed\":true,\"internalType\":\"address\",\"name\":\"startedBy\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"startedAt\",\"type\":\"uint256\"}],\"name\":\"NewRound\",\"type\":\"event\"},{\"inputs\":[],\"name\":\"baseIndex\",\"outputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"decimals\",\"outputs\":[{\"internalType\":\"uint8\",\"name\":\"\",\"type\":\"uint8\"}],\"stateMutability\":\"pure\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"description\",\"outputs\":[{\"internalType\":\"string\",\"name\":\"\",\"type\":\"string\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"emaRatio\",\"outputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"name\":\"getAnswer\",\"outputs\":[{\"internalType\":\"int256\",\"name\":\"\",\"type\":\"int256\"}],\"stateMutability\":\"pure\",\"type\":\"function\"},{\"inputs\":[{\"internalType\":\"uint80\",\"name\":\"\",\"type\":\"uint80\"}],\"name\":\"getRoundData\",\"outputs\":[{\"internalType\":\"uint80\",\"name\":\"\",\"type\":\"uint80\"},{\"internalType\":\"int256\",\"name\":\"\",\"type\":\"int256\"},{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"},{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"},{\"internalType\":\"uint80\",\"name\":\"\",\"type\":\"uint80\"}],\"stateMutability\":\"pure\",\"type\":\"function\"},{\"inputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"name\":\"getTimestamp\",\"outputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"stateMutability\":\"pure\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"latestAnswer\",\"outputs\":[{\"internalType\":\"int256\",\"name\":\"\",\"type\":\"int256\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"latestRound\",\"outputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"stateMutability\":\"pure\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"latestRoundData\",\"outputs\":[{\"internalType\":\"uint80\",\"name\":\"_roundId\",\"type\":\"uint80\"},{\"internalType\":\"int256\",\"name\":\"_answer\",\"type\":\"int256\"},{\"internalType\":\"uint256\",\"name\":\"_startedAt\",\"type\":\"uint256\"},{\"internalType\":\"uint256\",\"name\":\"_updatedAt\",\"type\":\"uint256\"},{\"internalType\":\"uint80\",\"name\":\"_answeredInRound\",\"type\":\"uint80\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"latestTimestamp\",\"outputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"pool\",\"outputs\":[{\"internalType\":\"contract ICurveStableSwapNG\",\"name\":\"\",\"type\":\"address\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"quoteFeed\",\"outputs\":[{\"internalType\":\"contract AggregatorV2V3Interface\",\"name\":\"\",\"type\":\"address\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"quoteIndex\",\"outputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"version\",\"outputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"stateMutability\":\"pure\",\"type\":\"function\"}],\"devdoc\":{\"details\":\"Only for plain-coin pools, enforced at deployment: with a rate-oracle or ERC-4626 coin (e.g. weETH) the      NG EMA is in rate-adjusted terms and would read ~1.0 instead of the market price. The check reads the rates      once, so an oracle or ERC-4626 coin whose rate is exactly 1.0 at deployment still passes it. The EMA is 1e18      per whole token whatever the coin decimals.\",\"kind\":\"dev\",\"methods\":{\"constructor\":{\"params\":{\"baseIndex_\":\"Index of `baseToken_` in the pool.\",\"baseToken_\":\"Coin to price; must be `pool_.coins(baseIndex_)`.\",\"pool_\":\"Curve StableSwap-NG pool.\",\"quoteFeed_\":\"Chainlink feed for the quote coin in the peg unit.\",\"quoteIndex_\":\"Index of `quoteToken_` in the pool.\",\"quoteToken_\":\"Coin the EMA is quoted in; must be `pool_.coins(quoteIndex_)` and be what `quoteFeed_`                     prices. Both coins must be plain, with no rate oracle.\"}},\"getAnswer(uint256)\":{\"details\":\"Not supported: the Curve EMA has no rounds.\"},\"getRoundData(uint80)\":{\"details\":\"Not supported: the Curve EMA has no rounds.\"},\"getTimestamp(uint256)\":{\"details\":\"Not supported: the Curve EMA has no rounds.\"},\"latestRoundData()\":{\"details\":\"roundId and answeredInRound are always 1, as in DerivedPriceFeedAdapter.      updatedAt is quoteFeed's: the EMA carries no timestamp of its own (while the pool is idle it keeps      converging to the last traded price), so staleness is enforced on the quote feed only.\"}},\"title\":\"CurveStableSwapNGEmaFeedAdapter\",\"version\":1},\"userdoc\":{\"kind\":\"user\",\"methods\":{\"baseIndex()\":{\"notice\":\"Pool index of the priced coin.\"},\"emaRatio()\":{\"notice\":\"EMA price of the base coin in the quote coin, 1e18 precision.\"},\"pool()\":{\"notice\":\"Curve StableSwap-NG pool holding both coins.\"},\"quoteFeed()\":{\"notice\":\"Chainlink feed pricing the quote coin in the peg unit (e.g. WBTC/BTC).\"},\"quoteIndex()\":{\"notice\":\"Pool index of the coin the EMA is quoted in; priced in the peg unit by `quoteFeed`.\"}},\"notice\":\"Market price of one Curve StableSwap-NG pool coin in the peg unit, quoted through another coin of         the same pool:         base/peg = EMA(base/quote) * quote/peg,  EMA(base/quote) = P_base / P_quote         where P_k is the pool's EMA price of coin k in coin 0 (P_0 = 1).         E.g. hemiBTC/BTC from the WBTC/cbBTC/hemiBTC pool as EMA(hemiBTC/WBTC) x Chainlink WBTC/BTC.         Uses the pool's EMA, never spot: a trade's price enters the EMA only as time passes after its block         (no later interaction needed), so a same-block sandwich cannot move this price.         Meant to be paired with the token's primary feed through `MinPriceFeedAdapter`: the EMA lags a real         move by roughly the pool's `ma_exp_time`, so on its own it only lowers a price, it does not bound it.         Historical round queries are not supported.\",\"version\":1}},\"settings\":{\"compilationTarget\":{\"src/CurveStableSwapNGEmaFeedAdapter.sol\":\"CurveStableSwapNGEmaFeedAdapter\"},\"evmVersion\":\"cancun\",\"libraries\":{},\"metadata\":{\"bytecodeHash\":\"ipfs\",\"useLiteralContent\":true},\"optimizer\":{\"enabled\":true,\"runs\":200},\"remappings\":[]},\"sources\":{\"@chainlink/contracts/interfaces/feeds/AggregatorInterface.sol\":{\"content\":\"// SPDX-License-Identifier: MIT\\npragma solidity >=0.6.2 <0.9.0;\\n\\ninterface AggregatorInterface {\\n  function latestAnswer() external view returns (int256);\\n\\n  function latestTimestamp() external view returns (uint256);\\n\\n  function latestRound() external view returns (uint256);\\n\\n  function getAnswer(uint256 roundId) external view returns (int256);\\n\\n  function getTimestamp(uint256 roundId) external view returns (uint256);\\n\\n  event AnswerUpdated(int256 indexed current, uint256 indexed roundId, uint256 updatedAt);\\n\\n  event NewRound(uint256 indexed roundId, address indexed startedBy, uint256 startedAt);\\n}\\n\",\"keccak256\":\"0x7136ab15edbae4d2826e8fb39d299642d7a2b54273bdcdbb1aa244bdde5c4b51\",\"license\":\"MIT\"},\"@chainlink/contracts/interfaces/feeds/AggregatorV2V3Interface.sol\":{\"content\":\"// SPDX-License-Identifier: MIT\\npragma solidity >=0.6.2 <0.9.0;\\n\\nimport \\\"./AggregatorInterface.sol\\\";\\nimport \\\"./AggregatorV3Interface.sol\\\";\\n\\ninterface AggregatorV2V3Interface is AggregatorInterface, AggregatorV3Interface {}\\n\",\"keccak256\":\"0xa3d940acf4e60a90c8ee5ee98d872898d3c71146065b33b791811eda2edd82c3\",\"license\":\"MIT\"},\"@chainlink/contracts/interfaces/feeds/AggregatorV3Interface.sol\":{\"content\":\"// SPDX-License-Identifier: MIT\\npragma solidity >=0.6.2 <0.9.0;\\n\\ninterface AggregatorV3Interface {\\n  function decimals() external view returns (uint8);\\n  function description() external view returns (string memory);\\n  function version() external view returns (uint256);\\n  function getRoundData(uint80 _roundId) external view returns (\\n    uint80 roundId,\\n    int256 answer,\\n    uint256 startedAt,\\n    uint256 updatedAt,\\n    uint80 answeredInRound\\n  );\\n  function latestRoundData() external view returns (\\n    uint80 roundId,\\n    int256 answer,\\n    uint256 startedAt,\\n    uint256 updatedAt,\\n    uint80 answeredInRound\\n  );\\n}\\n\",\"keccak256\":\"0x0361fb94a95f5bba799ca6f389dac25745a4333f730360c2aac0af475bd5dbd7\",\"license\":\"MIT\"},\"@openzeppelin/contracts/token/ERC20/IERC20.sol\":{\"content\":\"// SPDX-License-Identifier: MIT\\n// OpenZeppelin Contracts (last updated v5.4.0) (token/ERC20/IERC20.sol)\\n\\npragma solidity >=0.4.16;\\n\\n/**\\n * @dev Interface of the ERC-20 standard as defined in the ERC.\\n */\\ninterface IERC20 {\\n    /**\\n     * @dev Emitted when `value` tokens are moved from one account (`from`) to\\n     * another (`to`).\\n     *\\n     * Note that `value` may be zero.\\n     */\\n    event Transfer(address indexed from, address indexed to, uint256 value);\\n\\n    /**\\n     * @dev Emitted when the allowance of a `spender` for an `owner` is set by\\n     * a call to {approve}. `value` is the new allowance.\\n     */\\n    event Approval(address indexed owner, address indexed spender, uint256 value);\\n\\n    /**\\n     * @dev Returns the value of tokens in existence.\\n     */\\n    function totalSupply() external view returns (uint256);\\n\\n    /**\\n     * @dev Returns the value of tokens owned by `account`.\\n     */\\n    function balanceOf(address account) external view returns (uint256);\\n\\n    /**\\n     * @dev Moves a `value` amount of tokens from the caller's account to `to`.\\n     *\\n     * Returns a boolean value indicating whether the operation succeeded.\\n     *\\n     * Emits a {Transfer} event.\\n     */\\n    function transfer(address to, uint256 value) external returns (bool);\\n\\n    /**\\n     * @dev Returns the remaining number of tokens that `spender` will be\\n     * allowed to spend on behalf of `owner` through {transferFrom}. This is\\n     * zero by default.\\n     *\\n     * This value changes when {approve} or {transferFrom} are called.\\n     */\\n    function allowance(address owner, address spender) external view returns (uint256);\\n\\n    /**\\n     * @dev Sets a `value` amount of tokens as the allowance of `spender` over the\\n     * caller's tokens.\\n     *\\n     * Returns a boolean value indicating whether the operation succeeded.\\n     *\\n     * IMPORTANT: Beware that changing an allowance with this method brings the risk\\n     * that someone may use both the old and the new allowance by unfortunate\\n     * transaction ordering. One possible solution to mitigate this race\\n     * condition is to first reduce the spender's allowance to 0 and set the\\n     * desired value afterwards:\\n     * https://github.com/ethereum/EIPs/issues/20#issuecomment-263524729\\n     *\\n     * Emits an {Approval} event.\\n     */\\n    function approve(address spender, uint256 value) external returns (bool);\\n\\n    /**\\n     * @dev Moves a `value` amount of tokens from `from` to `to` using the\\n     * allowance mechanism. `value` is then deducted from the caller's\\n     * allowance.\\n     *\\n     * Returns a boolean value indicating whether the operation succeeded.\\n     *\\n     * Emits a {Transfer} event.\\n     */\\n    function transferFrom(address from, address to, uint256 value) external returns (bool);\\n}\\n\",\"keccak256\":\"0x74ed01eb66b923d0d0cfe3be84604ac04b76482a55f9dd655e1ef4d367f95bc2\",\"license\":\"MIT\"},\"@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol\":{\"content\":\"// SPDX-License-Identifier: MIT\\n// OpenZeppelin Contracts (last updated v5.4.0) (token/ERC20/extensions/IERC20Metadata.sol)\\n\\npragma solidity >=0.6.2;\\n\\nimport {IERC20} from \\\"../IERC20.sol\\\";\\n\\n/**\\n * @dev Interface for the optional metadata functions from the ERC-20 standard.\\n */\\ninterface IERC20Metadata is IERC20 {\\n    /**\\n     * @dev Returns the name of the token.\\n     */\\n    function name() external view returns (string memory);\\n\\n    /**\\n     * @dev Returns the symbol of the token.\\n     */\\n    function symbol() external view returns (string memory);\\n\\n    /**\\n     * @dev Returns the decimals places of the token.\\n     */\\n    function decimals() external view returns (uint8);\\n}\\n\",\"keccak256\":\"0xd6fa4088198f04eef10c5bce8a2f4d60554b7ec4b987f684393c01bf79b94d9f\",\"license\":\"MIT\"},\"src/CurveStableSwapNGEmaFeedAdapter.sol\":{\"content\":\"// SPDX-License-Identifier: MIT\\n\\npragma solidity 0.8.30;\\n\\nimport {\\n    AggregatorInterface,\\n    AggregatorV3Interface,\\n    AggregatorV2V3Interface\\n} from \\\"@chainlink/contracts/interfaces/feeds/AggregatorV2V3Interface.sol\\\";\\nimport {IERC20Metadata} from \\\"@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol\\\";\\nimport {ICurveStableSwapNG} from \\\"./interfaces/curve/ICurveStableSwapNG.sol\\\";\\n\\n/// @title CurveStableSwapNGEmaFeedAdapter\\n/// @notice Market price of one Curve StableSwap-NG pool coin in the peg unit, quoted through another coin of\\n///         the same pool:\\n///         base/peg = EMA(base/quote) * quote/peg,  EMA(base/quote) = P_base / P_quote\\n///         where P_k is the pool's EMA price of coin k in coin 0 (P_0 = 1).\\n///         E.g. hemiBTC/BTC from the WBTC/cbBTC/hemiBTC pool as EMA(hemiBTC/WBTC) x Chainlink WBTC/BTC.\\n///         Uses the pool's EMA, never spot: a trade's price enters the EMA only as time passes after its block\\n///         (no later interaction needed), so a same-block sandwich cannot move this price.\\n///         Meant to be paired with the token's primary feed through `MinPriceFeedAdapter`: the EMA lags a real\\n///         move by roughly the pool's `ma_exp_time`, so on its own it only lowers a price, it does not bound it.\\n///         Historical round queries are not supported.\\n/// @dev Only for plain-coin pools, enforced at deployment: with a rate-oracle or ERC-4626 coin (e.g. weETH) the\\n///      NG EMA is in rate-adjusted terms and would read ~1.0 instead of the market price. The check reads the rates\\n///      once, so an oracle or ERC-4626 coin whose rate is exactly 1.0 at deployment still passes it. The EMA is 1e18\\n///      per whole token whatever the coin decimals.\\ncontract CurveStableSwapNGEmaFeedAdapter is AggregatorV2V3Interface {\\n    error ZeroAddress();\\n    error InvalidPrice();\\n    error SameCoin();\\n    error CoinMismatch();\\n    error NotPlainCoin();\\n    error HistoricalRoundsNotSupported();\\n\\n    /// @notice Curve StableSwap-NG pool holding both coins.\\n    ICurveStableSwapNG public immutable pool;\\n\\n    /// @notice Pool index of the priced coin.\\n    uint256 public immutable baseIndex;\\n\\n    /// @notice Pool index of the coin the EMA is quoted in; priced in the peg unit by `quoteFeed`.\\n    uint256 public immutable quoteIndex;\\n\\n    /// @notice Chainlink feed pricing the quote coin in the peg unit (e.g. WBTC/BTC).\\n    AggregatorV2V3Interface public immutable quoteFeed;\\n\\n    uint256 private immutable _quoteFeedUnit;\\n\\n    /// @param pool_        Curve StableSwap-NG pool.\\n    /// @param baseToken_   Coin to price; must be `pool_.coins(baseIndex_)`.\\n    /// @param baseIndex_   Index of `baseToken_` in the pool.\\n    /// @param quoteToken_  Coin the EMA is quoted in; must be `pool_.coins(quoteIndex_)` and be what `quoteFeed_`\\n    ///                     prices. Both coins must be plain, with no rate oracle.\\n    /// @param quoteIndex_  Index of `quoteToken_` in the pool.\\n    /// @param quoteFeed_   Chainlink feed for the quote coin in the peg unit.\\n    constructor(\\n        ICurveStableSwapNG pool_,\\n        address baseToken_,\\n        uint256 baseIndex_,\\n        address quoteToken_,\\n        uint256 quoteIndex_,\\n        AggregatorV2V3Interface quoteFeed_\\n    ) {\\n        if (\\n            address(pool_) == address(0) || baseToken_ == address(0) || quoteToken_ == address(0)\\n                || address(quoteFeed_) == address(0)\\n        ) revert ZeroAddress();\\n        if (baseIndex_ == quoteIndex_) revert SameCoin();\\n        // coins() reverts on an index past the last coin\\n        if (pool_.coins(baseIndex_) != baseToken_ || pool_.coins(quoteIndex_) != quoteToken_) revert CoinMismatch();\\n        // Any rate on another coin cancels out of P_base / P_quote, so only these two need to be plain\\n        uint256[] memory _rates = pool_.stored_rates();\\n        if (\\n            _rates[baseIndex_] != 10 ** (36 - uint256(IERC20Metadata(baseToken_).decimals()))\\n                || _rates[quoteIndex_] != 10 ** (36 - uint256(IERC20Metadata(quoteToken_).decimals()))\\n        ) revert NotPlainCoin();\\n        pool = pool_;\\n        baseIndex = baseIndex_;\\n        quoteIndex = quoteIndex_;\\n        quoteFeed = quoteFeed_;\\n        _quoteFeedUnit = 10 ** uint256(quoteFeed_.decimals());\\n    }\\n\\n    /// @inheritdoc AggregatorV3Interface\\n    function decimals() external pure returns (uint8) {\\n        return 18;\\n    }\\n\\n    /// @inheritdoc AggregatorV3Interface\\n    function description() external view returns (string memory) {\\n        return string.concat(\\n            \\\"Curve EMA \\\",\\n            IERC20Metadata(pool.coins(baseIndex)).symbol(),\\n            \\\" / \\\",\\n            IERC20Metadata(pool.coins(quoteIndex)).symbol(),\\n            \\\" x \\\",\\n            quoteFeed.description()\\n        );\\n    }\\n\\n    /// @inheritdoc AggregatorV3Interface\\n    function version() external pure returns (uint256) {\\n        return 1;\\n    }\\n\\n    /// @inheritdoc AggregatorV3Interface\\n    /// @dev roundId and answeredInRound are always 1, as in DerivedPriceFeedAdapter.\\n    ///      updatedAt is quoteFeed's: the EMA carries no timestamp of its own (while the pool is idle it keeps\\n    ///      converging to the last traded price), so staleness is enforced on the quote feed only.\\n    function latestRoundData()\\n        external\\n        view\\n        returns (uint80 _roundId, int256 _answer, uint256 _startedAt, uint256 _updatedAt, uint80 _answeredInRound)\\n    {\\n        (, int256 _quotePrice,, uint256 _quoteUpdatedAt,) = quoteFeed.latestRoundData();\\n        return (1, _derive(_quotePrice), _quoteUpdatedAt, _quoteUpdatedAt, 1);\\n    }\\n\\n    /// @inheritdoc AggregatorV3Interface\\n    /// @dev Not supported: the Curve EMA has no rounds.\\n    function getRoundData(uint80) external pure returns (uint80, int256, uint256, uint256, uint80) {\\n        revert HistoricalRoundsNotSupported();\\n    }\\n\\n    /// @inheritdoc AggregatorInterface\\n    function latestAnswer() external view returns (int256) {\\n        (, int256 _quotePrice,,,) = quoteFeed.latestRoundData();\\n        return _derive(_quotePrice);\\n    }\\n\\n    /// @inheritdoc AggregatorInterface\\n    function latestTimestamp() external view returns (uint256) {\\n        (,,, uint256 _quoteUpdatedAt,) = quoteFeed.latestRoundData();\\n        return _quoteUpdatedAt;\\n    }\\n\\n    /// @inheritdoc AggregatorInterface\\n    function latestRound() external pure returns (uint256) {\\n        return 1;\\n    }\\n\\n    /// @inheritdoc AggregatorInterface\\n    /// @dev Not supported: the Curve EMA has no rounds.\\n    function getAnswer(uint256) external pure returns (int256) {\\n        revert HistoricalRoundsNotSupported();\\n    }\\n\\n    /// @inheritdoc AggregatorInterface\\n    /// @dev Not supported: the Curve EMA has no rounds.\\n    function getTimestamp(uint256) external pure returns (uint256) {\\n        revert HistoricalRoundsNotSupported();\\n    }\\n\\n    /// @notice EMA price of the base coin in the quote coin, 1e18 precision.\\n    function emaRatio() public view returns (uint256) {\\n        uint256 _base = _priceInCoin0(baseIndex);\\n        uint256 _quote = _priceInCoin0(quoteIndex);\\n        if (_base == 0 || _quote == 0) revert InvalidPrice();\\n        return (_base * 1e18) / _quote;\\n    }\\n\\n    /// @dev 18-decimal result: emaRatio (1e18) * quotePrice / 10^quoteFeedDecimals.\\n    function _derive(int256 quotePrice_) private view returns (int256 _result) {\\n        if (quotePrice_ <= 0) revert InvalidPrice();\\n        _result = int256((emaRatio() * uint256(quotePrice_)) / _quoteFeedUnit);\\n        if (_result <= 0) revert InvalidPrice();\\n    }\\n\\n    /// @dev EMA price of coin `k` in coin 0 (coin 0 itself is 1).\\n    function _priceInCoin0(uint256 k_) private view returns (uint256) {\\n        return k_ == 0 ? 1e18 : pool.price_oracle(k_ - 1);\\n    }\\n}\\n\",\"keccak256\":\"0xfc2ba8ff1153f765bfecbae437e0868ae5145bdb973d7b0f6a12806bd401f6b0\",\"license\":\"MIT\"},\"src/interfaces/curve/ICurveStableSwapNG.sol\":{\"content\":\"// SPDX-License-Identifier: MIT\\npragma solidity 0.8.30;\\n\\ninterface ICurveStableSwapNG {\\n    function coins(uint256 i) external view returns (address);\\n\\n    /// @dev EMA price of coin `i + 1` in coin 0, 1e18 precision.\\n    function price_oracle(uint256 i) external view returns (uint256);\\n\\n    /// @dev Per-coin rate multipliers, 10^(36 - decimals) for a plain coin.\\n    function stored_rates() external view returns (uint256[] memory);\\n}\\n\",\"keccak256\":\"0x1054be8d73ad229a4fd872a0802751c0f5145c0ef00f48f36a39e1add21d1984\",\"license\":\"MIT\"}},\"version\":1}",
+  "bytecode": "0x610120604052348015610010575f5ffd5b5060405161134a38038061134a83398101604081905261002f91610426565b6001600160a01b038616158061004c57506001600160a01b038516155b8061005e57506001600160a01b038316155b8061007057506001600160a01b038116155b1561008e5760405163d92e233d60e01b815260040160405180910390fd5b8184036100ad57604051627e32db60e41b815260040160405180910390fd5b60405163c661065760e01b8152600481018590526001600160a01b03808716919088169063c661065790602401602060405180830381865afa1580156100f5573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906101199190610495565b6001600160a01b03161415806101a2575060405163c661065760e01b8152600481018390526001600160a01b03808516919088169063c661065790602401602060405180830381865afa158015610172573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906101969190610495565b6001600160a01b031614155b156101c057604051630f897dfb60e11b815260040160405180910390fd5b5f866001600160a01b031663fd0684b16040518163ffffffff1660e01b81526004015f60405180830381865afa1580156101fc573d5f5f3e3d5ffd5b505050506040513d5f823e601f3d908101601f1916820160405261022391908101906104cb565b9050856001600160a01b031663313ce5676040518163ffffffff1660e01b8152600401602060405180830381865afa158015610261573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906102859190610592565b6102939060ff1660246105c6565b61029e90600a6106c2565b8186815181106102b0576102b06106cd565b60200260200101511415806103565750836001600160a01b031663313ce5676040518163ffffffff1660e01b8152600401602060405180830381865afa1580156102fc573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906103209190610592565b61032e9060ff1660246105c6565b61033990600a6106c2565b81848151811061034b5761034b6106cd565b602002602001015114155b156103745760405163e5fe59e560e01b815260040160405180910390fd5b6001600160a01b0380881660805260a086905260c0849052821660e08190526040805163313ce56760e01b8152905163313ce567916004808201926020929091908290030181865afa1580156103cc573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906103f09190610592565b6103fe9060ff16600a6106c2565b61010052506106e195505050505050565b6001600160a01b0381168114610423575f5ffd5b50565b5f5f5f5f5f5f60c0878903121561043b575f5ffd5b86516104468161040f565b60208801519096506104578161040f565b60408801516060890151919650945061046f8161040f565b608088015160a089015191945092506104878161040f565b809150509295509295509295565b5f602082840312156104a5575f5ffd5b81516104b08161040f565b9392505050565b634e487b7160e01b5f52604160045260245ffd5b5f602082840312156104db575f5ffd5b81516001600160401b038111156104f0575f5ffd5b8201601f81018413610500575f5ffd5b80516001600160401b03811115610519576105196104b7565b604051600582901b90603f8201601f191681016001600160401b0381118282101715610547576105476104b7565b604052918252602081840181019290810187841115610564575f5ffd5b6020850194505b838510156105875784518082526020958601959093500161056b565b509695505050505050565b5f602082840312156105a2575f5ffd5b815160ff811681146104b0575f5ffd5b634e487b7160e01b5f52601160045260245ffd5b818103818111156105d9576105d96105b2565b92915050565b6001815b600184111561061a578085048111156105fe576105fe6105b2565b600184161561060c57908102905b60019390931c9280026105e3565b935093915050565b5f82610630575060016105d9565b8161063c57505f6105d9565b8160018114610652576002811461065c57610678565b60019150506105d9565b60ff84111561066d5761066d6105b2565b50506001821b6105d9565b5060208310610133831016604e8410600b841016171561069b575081810a6105d9565b6106a75f1984846105df565b805f19048211156106ba576106ba6105b2565b029392505050565b5f6104b08383610622565b634e487b7160e01b5f52603260045260245ffd5b60805160a05160c05160e05161010051610be061076a5f395f61089e01525f81816101b50152818161030c015281816105b20152818161065c015261072501525f81816101dc0152818161029601526104b801525f818160f90152818161026a01526103ae01525f8181610133015281816103d7015281816104de01526107da0152610be05ff3fe608060405234801561000f575f5ffd5b50600436106100f0575f3560e01c80637284e416116100935780639a6fc8f5116100635780639a6fc8f5146101fe578063b5ab58dc14610248578063b633620c14610248578063feaf968c1461025b575f5ffd5b80637284e416146101935780638205bf6a146101a857806389a71afe146101b0578063929cea26146101d7575f5ffd5b8063313ce567116100ce578063313ce5671461017557806350d25bcd1461018457806354fd4d501461018c578063668a0f021461018c575f5ffd5b806311ced559146100f457806316f0115b1461012e5780632e6246fb1461016d575b5f5ffd5b61011b7f000000000000000000000000000000000000000000000000000000000000000081565b6040519081526020015b60405180910390f35b6101557f000000000000000000000000000000000000000000000000000000000000000081565b6040516001600160a01b039091168152602001610125565b61011b610263565b60405160128152602001610125565b61011b610308565b600161011b565b61019b61039f565b6040516101259190610900565b61011b610658565b6101557f000000000000000000000000000000000000000000000000000000000000000081565b61011b7f000000000000000000000000000000000000000000000000000000000000000081565b61021161020c36600461094f565b6106e4565b6040805169ffffffffffffffffffff968716815260208101959095528401929092526060830152909116608082015260a001610125565b61011b610256366004610971565b610702565b61021161071c565b5f5f61028e7f00000000000000000000000000000000000000000000000000000000000000006107c9565b90505f6102ba7f00000000000000000000000000000000000000000000000000000000000000006107c9565b90508115806102c7575080155b156102e45760405162bfc92160e01b815260040160405180910390fd5b806102f783670de0b6b3a764000061099c565b61030191906109b3565b9250505090565b5f5f7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b031663feaf968c6040518163ffffffff1660e01b815260040160a060405180830381865afa158015610366573d5f5f3e3d5ffd5b505050506040513d601f19601f8201168201806040525081019061038a91906109d2565b5050509150506103998161087c565b91505090565b60405163c661065760e01b81527f000000000000000000000000000000000000000000000000000000000000000060048201526060907f00000000000000000000000000000000000000000000000000000000000000006001600160a01b03169063c661065790602401602060405180830381865afa158015610424573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906104489190610a26565b6001600160a01b03166395d89b416040518163ffffffff1660e01b81526004015f60405180830381865afa158015610482573d5f5f3e3d5ffd5b505050506040513d5f823e601f3d908101601f191682016040526104a99190810190610a60565b60405163c661065760e01b81527f000000000000000000000000000000000000000000000000000000000000000060048201527f00000000000000000000000000000000000000000000000000000000000000006001600160a01b03169063c661065790602401602060405180830381865afa15801561052b573d5f5f3e3d5ffd5b505050506040513d601f19601f8201168201806040525081019061054f9190610a26565b6001600160a01b03166395d89b416040518163ffffffff1660e01b81526004015f60405180830381865afa158015610589573d5f5f3e3d5ffd5b505050506040513d5f823e601f3d908101601f191682016040526105b09190810190610a60565b7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b0316637284e4166040518163ffffffff1660e01b81526004015f60405180830381865afa15801561060b573d5f5f3e3d5ffd5b505050506040513d5f823e601f3d908101601f191682016040526106329190810190610a60565b60405160200161064493929190610b2a565b604051602081830303815290604052905090565b5f5f7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b031663feaf968c6040518163ffffffff1660e01b815260040160a060405180830381865afa1580156106b6573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906106da91906109d2565b5095945050505050565b5f5f5f5f5f6040516315e2f73160e11b815260040160405180910390fd5b5f6040516315e2f73160e11b815260040160405180910390fd5b5f5f5f5f5f5f5f7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b031663feaf968c6040518163ffffffff1660e01b815260040160a060405180830381865afa15801561077f573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906107a391906109d2565b5093505092505060016107b58361087c565b909890975090955085945060019350915050565b5f811561086c576001600160a01b037f000000000000000000000000000000000000000000000000000000000000000016636872765361080a600185610b80565b6040518263ffffffff1660e01b815260040161082891815260200190565b602060405180830381865afa158015610843573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906108679190610b93565b610876565b670de0b6b3a76400005b92915050565b5f5f821361089c5760405162bfc92160e01b815260040160405180910390fd5b7f0000000000000000000000000000000000000000000000000000000000000000826108c6610263565b6108d0919061099c565b6108da91906109b3565b90505f81136108fb5760405162bfc92160e01b815260040160405180910390fd5b919050565b602081525f82518060208401528060208501604085015e5f604082850101526040601f19601f83011684010191505092915050565b69ffffffffffffffffffff8116811461094c575f5ffd5b50565b5f6020828403121561095f575f5ffd5b813561096a81610935565b9392505050565b5f60208284031215610981575f5ffd5b5035919050565b634e487b7160e01b5f52601160045260245ffd5b808202811582820484141761087657610876610988565b5f826109cd57634e487b7160e01b5f52601260045260245ffd5b500490565b5f5f5f5f5f60a086880312156109e6575f5ffd5b85516109f181610935565b60208701516040880151606089015160808a015193985091965094509250610a1881610935565b809150509295509295909350565b5f60208284031215610a36575f5ffd5b81516001600160a01b038116811461096a575f5ffd5b634e487b7160e01b5f52604160045260245ffd5b5f60208284031215610a70575f5ffd5b815167ffffffffffffffff811115610a86575f5ffd5b8201601f81018413610a96575f5ffd5b805167ffffffffffffffff811115610ab057610ab0610a4c565b604051601f8201601f19908116603f0116810167ffffffffffffffff81118282101715610adf57610adf610a4c565b604052818152828201602001861015610af6575f5ffd5b8160208401602083015e5f91810160200191909152949350505050565b5f81518060208401855e5f93019283525090919050565b69021bab93b329022a6a0960b51b81525f610b48600a830186610b13565b6201017960ed1b8152610b5e6003820186610b13565b9050620103c160ed1b8152610b766003820185610b13565b9695505050505050565b8181038181111561087657610876610988565b5f60208284031215610ba3575f5ffd5b505191905056fea2646970667358221220a95d6884de105694762f652e61045c2b087bc6e1907a936232fa43b57e07688f64736f6c634300081e0033",
+  "deployedBytecode": "0x608060405234801561000f575f5ffd5b50600436106100f0575f3560e01c80637284e416116100935780639a6fc8f5116100635780639a6fc8f5146101fe578063b5ab58dc14610248578063b633620c14610248578063feaf968c1461025b575f5ffd5b80637284e416146101935780638205bf6a146101a857806389a71afe146101b0578063929cea26146101d7575f5ffd5b8063313ce567116100ce578063313ce5671461017557806350d25bcd1461018457806354fd4d501461018c578063668a0f021461018c575f5ffd5b806311ced559146100f457806316f0115b1461012e5780632e6246fb1461016d575b5f5ffd5b61011b7f000000000000000000000000000000000000000000000000000000000000000081565b6040519081526020015b60405180910390f35b6101557f000000000000000000000000000000000000000000000000000000000000000081565b6040516001600160a01b039091168152602001610125565b61011b610263565b60405160128152602001610125565b61011b610308565b600161011b565b61019b61039f565b6040516101259190610900565b61011b610658565b6101557f000000000000000000000000000000000000000000000000000000000000000081565b61011b7f000000000000000000000000000000000000000000000000000000000000000081565b61021161020c36600461094f565b6106e4565b6040805169ffffffffffffffffffff968716815260208101959095528401929092526060830152909116608082015260a001610125565b61011b610256366004610971565b610702565b61021161071c565b5f5f61028e7f00000000000000000000000000000000000000000000000000000000000000006107c9565b90505f6102ba7f00000000000000000000000000000000000000000000000000000000000000006107c9565b90508115806102c7575080155b156102e45760405162bfc92160e01b815260040160405180910390fd5b806102f783670de0b6b3a764000061099c565b61030191906109b3565b9250505090565b5f5f7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b031663feaf968c6040518163ffffffff1660e01b815260040160a060405180830381865afa158015610366573d5f5f3e3d5ffd5b505050506040513d601f19601f8201168201806040525081019061038a91906109d2565b5050509150506103998161087c565b91505090565b60405163c661065760e01b81527f000000000000000000000000000000000000000000000000000000000000000060048201526060907f00000000000000000000000000000000000000000000000000000000000000006001600160a01b03169063c661065790602401602060405180830381865afa158015610424573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906104489190610a26565b6001600160a01b03166395d89b416040518163ffffffff1660e01b81526004015f60405180830381865afa158015610482573d5f5f3e3d5ffd5b505050506040513d5f823e601f3d908101601f191682016040526104a99190810190610a60565b60405163c661065760e01b81527f000000000000000000000000000000000000000000000000000000000000000060048201527f00000000000000000000000000000000000000000000000000000000000000006001600160a01b03169063c661065790602401602060405180830381865afa15801561052b573d5f5f3e3d5ffd5b505050506040513d601f19601f8201168201806040525081019061054f9190610a26565b6001600160a01b03166395d89b416040518163ffffffff1660e01b81526004015f60405180830381865afa158015610589573d5f5f3e3d5ffd5b505050506040513d5f823e601f3d908101601f191682016040526105b09190810190610a60565b7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b0316637284e4166040518163ffffffff1660e01b81526004015f60405180830381865afa15801561060b573d5f5f3e3d5ffd5b505050506040513d5f823e601f3d908101601f191682016040526106329190810190610a60565b60405160200161064493929190610b2a565b604051602081830303815290604052905090565b5f5f7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b031663feaf968c6040518163ffffffff1660e01b815260040160a060405180830381865afa1580156106b6573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906106da91906109d2565b5095945050505050565b5f5f5f5f5f6040516315e2f73160e11b815260040160405180910390fd5b5f6040516315e2f73160e11b815260040160405180910390fd5b5f5f5f5f5f5f5f7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b031663feaf968c6040518163ffffffff1660e01b815260040160a060405180830381865afa15801561077f573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906107a391906109d2565b5093505092505060016107b58361087c565b909890975090955085945060019350915050565b5f811561086c576001600160a01b037f000000000000000000000000000000000000000000000000000000000000000016636872765361080a600185610b80565b6040518263ffffffff1660e01b815260040161082891815260200190565b602060405180830381865afa158015610843573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906108679190610b93565b610876565b670de0b6b3a76400005b92915050565b5f5f821361089c5760405162bfc92160e01b815260040160405180910390fd5b7f0000000000000000000000000000000000000000000000000000000000000000826108c6610263565b6108d0919061099c565b6108da91906109b3565b90505f81136108fb5760405162bfc92160e01b815260040160405180910390fd5b919050565b602081525f82518060208401528060208501604085015e5f604082850101526040601f19601f83011684010191505092915050565b69ffffffffffffffffffff8116811461094c575f5ffd5b50565b5f6020828403121561095f575f5ffd5b813561096a81610935565b9392505050565b5f60208284031215610981575f5ffd5b5035919050565b634e487b7160e01b5f52601160045260245ffd5b808202811582820484141761087657610876610988565b5f826109cd57634e487b7160e01b5f52601260045260245ffd5b500490565b5f5f5f5f5f60a086880312156109e6575f5ffd5b85516109f181610935565b60208701516040880151606089015160808a015193985091965094509250610a1881610935565b809150509295509295909350565b5f60208284031215610a36575f5ffd5b81516001600160a01b038116811461096a575f5ffd5b634e487b7160e01b5f52604160045260245ffd5b5f60208284031215610a70575f5ffd5b815167ffffffffffffffff811115610a86575f5ffd5b8201601f81018413610a96575f5ffd5b805167ffffffffffffffff811115610ab057610ab0610a4c565b604051601f8201601f19908116603f0116810167ffffffffffffffff81118282101715610adf57610adf610a4c565b604052818152828201602001861015610af6575f5ffd5b8160208401602083015e5f91810160200191909152949350505050565b5f81518060208401855e5f93019283525090919050565b69021bab93b329022a6a0960b51b81525f610b48600a830186610b13565b6201017960ed1b8152610b5e6003820186610b13565b9050620103c160ed1b8152610b766003820185610b13565b9695505050505050565b8181038181111561087657610876610988565b5f60208284031215610ba3575f5ffd5b505191905056fea2646970667358221220a95d6884de105694762f652e61045c2b087bc6e1907a936232fa43b57e07688f64736f6c634300081e0033",
+  "devdoc": {
+    "details": "Only for plain-coin pools, enforced at deployment: with a rate-oracle or ERC-4626 coin (e.g. weETH) the      NG EMA is in rate-adjusted terms and would read ~1.0 instead of the market price. The check reads the rates      once, so an oracle or ERC-4626 coin whose rate is exactly 1.0 at deployment still passes it. The EMA is 1e18      per whole token whatever the coin decimals.",
+    "kind": "dev",
+    "methods": {
+      "constructor": {
+        "params": {
+          "baseIndex_": "Index of `baseToken_` in the pool.",
+          "baseToken_": "Coin to price; must be `pool_.coins(baseIndex_)`.",
+          "pool_": "Curve StableSwap-NG pool.",
+          "quoteFeed_": "Chainlink feed for the quote coin in the peg unit.",
+          "quoteIndex_": "Index of `quoteToken_` in the pool.",
+          "quoteToken_": "Coin the EMA is quoted in; must be `pool_.coins(quoteIndex_)` and be what `quoteFeed_`                     prices. Both coins must be plain, with no rate oracle."
+        }
+      },
+      "getAnswer(uint256)": {
+        "details": "Not supported: the Curve EMA has no rounds."
+      },
+      "getRoundData(uint80)": {
+        "details": "Not supported: the Curve EMA has no rounds."
+      },
+      "getTimestamp(uint256)": {
+        "details": "Not supported: the Curve EMA has no rounds."
+      },
+      "latestRoundData()": {
+        "details": "roundId and answeredInRound are always 1, as in DerivedPriceFeedAdapter.      updatedAt is quoteFeed's: the EMA carries no timestamp of its own (while the pool is idle it keeps      converging to the last traded price), so staleness is enforced on the quote feed only."
+      }
+    },
+    "title": "CurveStableSwapNGEmaFeedAdapter",
+    "version": 1
+  },
+  "userdoc": {
+    "kind": "user",
+    "methods": {
+      "baseIndex()": {
+        "notice": "Pool index of the priced coin."
+      },
+      "emaRatio()": {
+        "notice": "EMA price of the base coin in the quote coin, 1e18 precision."
+      },
+      "pool()": {
+        "notice": "Curve StableSwap-NG pool holding both coins."
+      },
+      "quoteFeed()": {
+        "notice": "Chainlink feed pricing the quote coin in the peg unit (e.g. WBTC/BTC)."
+      },
+      "quoteIndex()": {
+        "notice": "Pool index of the coin the EMA is quoted in; priced in the peg unit by `quoteFeed`."
+      }
+    },
+    "notice": "Market price of one Curve StableSwap-NG pool coin in the peg unit, quoted through another coin of         the same pool:         base/peg = EMA(base/quote) * quote/peg,  EMA(base/quote) = P_base / P_quote         where P_k is the pool's EMA price of coin k in coin 0 (P_0 = 1).         E.g. hemiBTC/BTC from the WBTC/cbBTC/hemiBTC pool as EMA(hemiBTC/WBTC) x Chainlink WBTC/BTC.         Uses the pool's EMA, never spot: a trade's price enters the EMA only as time passes after its block         (no later interaction needed), so a same-block sandwich cannot move this price.         Meant to be paired with the token's primary feed through `MinPriceFeedAdapter`: the EMA lags a real         move by roughly the pool's `ma_exp_time`, so on its own it only lowers a price, it does not bound it.         Historical round queries are not supported.",
+    "version": 1
+  },
+  "storageLayout": {
+    "storage": [],
+    "types": null
+  }
+}
