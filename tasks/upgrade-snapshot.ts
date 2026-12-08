@@ -27,7 +27,6 @@ const GATEWAY_ABI = [
   'function getInstantRedeemWhitelist() view returns (address[])',
   'function mintFee(address) view returns (uint256)',
   'function redeemFee(address) view returns (uint256)',
-  'function pegBand(address) view returns (uint256)',
   'function getRedeemRequest(address) view returns (uint256 amountLocked, uint256 claimableAt)',
   'function maxMint() view returns (uint256)',
   'function maxAmoMint() view returns (uint256)',
@@ -159,7 +158,7 @@ const snapshotStack = async (
   const at = async (alias: string, abi: string[]) =>
     new Contract((await hre.deployments.get(alias)).address, abi, provider)
   const token = await at(aliases.PeggedToken, TOKEN_ABI)
-  // The token's own Treasury, not the artifact: while a migration is pending the artifact is the new, empty one
+  // The token's own Treasury, not the artifact: the one pricing and collateral actually go through at this block
   const treasury = new Contract(await call(token, 'treasury'), TREASURY_ABI, provider)
   const gateway = await at(aliases.Gateway, GATEWAY_ABI)
   const vault = await at(aliases.StakingVault, VAULT_ABI)
@@ -174,16 +173,12 @@ const snapshotStack = async (
     MAINTAINER_ROLE: await call(treasury, 'MAINTAINER_ROLE'),
   }
   const distributorRole = await call(distributor, 'DISTRIBUTOR_ROLE')
-  // The peg band moves from the Gateway to the Treasury with the migration. Read where it lives at this block, under
-  // a key naming neither, so a compare across the move sees the band pricing uses rather than a getter appearing
-  const migrated = (await getImplementation(provider, treasury.address, blockTag)) !== hre.ethers.constants.AddressZero
-  const bands = migrated ? treasury : gateway
   const decimals: number = await call(vault, 'decimals')
 
   // `state` is what an upgrade must never change; `derived` depends on prices/time and is reported for review
   const state = {
     token: await readAll(token, ['totalSupply', 'gateway', 'treasury', 'getBlacklistedAddresses']),
-    pegBand: await perAccount(tokens, (t) => read(bands, 'pegBand', t)),
+    pegBand: await perAccount(tokens, (t) => read(treasury, 'pegBand', t)),
     treasury: {
       ...(await readAll(treasury, ['NAME', 'gateway', 'swapper', 'priceTolerance', 'defaultAdmin'])),
       whitelistedTokens: tokens,

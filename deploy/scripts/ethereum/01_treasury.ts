@@ -24,20 +24,11 @@ const {PeggedToken, Treasury} = ContractAliases
  * 1. Call PeggedToken.updateTreasury(treasury)
  * 2. Add whitelisted tokens via Treasury.addToWhitelist()
  * 3. Grant KEEPER_ROLE, MAINTAINER_ROLE and UMM_ROLE: initialize grants none
- *
- * An existing Treasury that is not behind a proxy is kept: 09_migrate_treasury.ts replaces it, moving the collateral
- * in the same Safe batch as updateTreasury.
  */
 const func: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
   const {deployments, getNamedAccounts} = hre
-  const {get, getOrNull} = deployments
+  const {get} = deployments
   const {deployer} = await getNamedAccounts()
-
-  const existing = await getOrNull(Treasury)
-  if (existing && !(await getOrNull(`${Treasury}_Proxy`))) {
-    console.log(`Keeping ${Treasury} at ${existing.address}: not behind a proxy, replace it through a migration`)
-    return
-  }
 
   // Get the deployed PeggedToken address
   const {address: peggedTokenAddress} = await get(PeggedToken)

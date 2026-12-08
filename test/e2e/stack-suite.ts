@@ -548,15 +548,8 @@ export const describeStack = (config: StackConfig) => {
       const blacklisted = ethers.Wallet.createRandom().address
 
       before(async function () {
-        // A Treasury from before the migration has no sanctions list
-        let list = ethers.constants.AddressZero
-        try {
-          list = await treasury.sanctionsList()
-        } catch {}
-        if (list === ethers.constants.AddressZero) {
-          console.log('    No sanctions list on this Treasury, skipping')
-          this.skip()
-        }
+        const list: string = await treasury.sanctionsList()
+        expect(list, 'Treasury has no sanctions list').to.not.equal(ethers.constants.AddressZero)
         const sanctionsList = await ethers.getContractAt('SanctionsList', list)
         expect(await sanctionsList.PEGGED_TOKEN()).to.equal(peggedToken.address)
 

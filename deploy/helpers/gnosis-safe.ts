@@ -55,7 +55,7 @@ const writeBatch = (txs: MetaTransactionData[], complete: boolean) => {
 
 // A batch file present before this run's first save is left over from an aborted run: appending to or proposing it
 // would mix stale calls into this batch. Re-running the deploy queues again whatever is still needed.
-export const assertNoStaleBatch = () => {
+const assertNoStaleBatch = () => {
   if (!batchStarted && hasBatchFile()) {
     throw Error(
       `'${MULTI_SIG_TXS_FILE}' has Safe txs from a previous run. Check the Safe queue, then propose them with ` +

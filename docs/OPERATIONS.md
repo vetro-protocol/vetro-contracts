@@ -45,7 +45,7 @@ Canonical addresses live in the latest release manifest under [`releases/vusd/`]
 | `priceTolerance` | 100 bps (1%) |
 | `mintFee` / `redeemFee` | 0 bps / 7 bps on USDC, USDT, frxUSD |
 | `pegBand` | 3 bps on USDC and USDT, 0 on frxUSD |
-| `depositCap` | Uncapped on all tokens (set after the Treasury migration) |
+| `depositCap` | Uncapped on all tokens |
 
 ---
 
@@ -85,7 +85,7 @@ vault. Without this, every deposit reverts with `CallerIsNotWhitelisted`.
 | `priceTolerance` | 200 bps (2%) |
 | `mintFee` / `redeemFee` | 0 bps / 15 bps on WBTC, cbBTC, hemiBTC |
 | `pegBand` | 0 bps on WBTC, cbBTC, hemiBTC |
-| `depositCap` | Uncapped on all tokens (set after the Treasury migration) |
+| `depositCap` | Uncapped on all tokens |
 
 ---
 
@@ -376,15 +376,8 @@ Treasury.updatePegBand(address token_, uint256 newPegBand_)
 - Other than 0, must be less than Treasury's `priceTolerance`, which in turn cannot be lowered to or below it (4.7)
 - When price is within peg band, deposit/redeem uses 1:1 rate, and harvest converts the excess at par
 - When outside peg band, uses oracle price (discount/premium)
-- Before the Treasury migration the band lives on the Gateway (`Gateway.updatePegBand`); the migration copies it
 
-#### 5.6 Migrate Treasury
-
-The upgradeable Treasury has no `migrate`: it changes code through upgrades. The live Treasuries, which are not
-behind a proxy, still have `migrate(address newTreasury_)`, called only by the migration batch (see
-[Migrating a Treasury](#migrating-a-treasury)).
-
-#### 5.7 Sweep Non-Reserved Tokens
+#### 5.6 Sweep Non-Reserved Tokens
 
 ```
 Treasury.sweep(address fromToken_, address receiver_)
@@ -393,7 +386,7 @@ Treasury.sweep(address fromToken_, address receiver_)
 - Sends non-whitelisted, non-vault-share tokens to receiver
 - Cannot sweep reserved tokens
 
-#### 5.8 Rescue Tokens from YieldDistributor
+#### 5.7 Rescue Tokens from YieldDistributor
 
 ```
 YieldDistributor.rescueTokens(address token_, address to_, uint256 amount_)
@@ -402,7 +395,7 @@ YieldDistributor.rescueTokens(address token_, address to_, uint256 amount_)
 - Cannot rescue the distribution asset (VUSD)
 - For recovering accidentally sent tokens
 
-#### 5.9 Update Yield Duration
+#### 5.8 Update Yield Duration
 
 ```
 YieldDistributor.updateYieldDuration(uint256 duration_)
@@ -602,11 +595,9 @@ StakingVault.totalAssets()         // should gradually increase
 
 ## Upgrading Proxies
 
-`Gateway`, `StakingVault`, `YieldDistributor` and, once migrated, `Treasury` (and their vetBTC counterparts) are
-upgradeable. Each sits behind its own OZ v5 `ProxyAdmin`, owned by the governance Safe. Both stacks upgrade to one
-shared implementation per contract (`<Contract>_Implementation`), though the live ones can differ until then: in the
-1.1.0 releases VUSD's `YieldDistributor` runs `0xe8Ac98555f8815F4c125C871F803DFCaD2101886` and vetBTC's runs
-`0x4a6e1AcA9fB0A5d428dFac5127C511a9d5723080`.
+`Treasury`, `Gateway`, `StakingVault` and `YieldDistributor` (and their vetBTC counterparts) are upgradeable. Each
+sits behind its own OZ v5 `ProxyAdmin`, owned by the governance Safe. Both stacks run one shared implementation per
+contract (`<Contract>_Implementation`).
 
 1. **Check storage compatibility** against the live implementations:
 
@@ -627,13 +618,10 @@ shared implementation per contract (`<Contract>_Implementation`), though the liv
    ./scripts/test-upgrade-on-fork.sh
    ```
 
-   The Foundry fork tests (`test/fork/Upgrade.fork.t.sol`) also run on their own. A Treasury not migrated yet is
-   migrated in-test first, as the migration batch would, since the Gateway prices through the Treasury's peg band.
-   `UpgradeStateForkTest` compares every stored value (config, whitelists, roles, balances, cooldown requests) before
-   and after an in-test upgrade in the same block, and `MigrationPriceForkTest` requires every deposit, mint, redeem
-   and withdraw quote to survive the migration and the Gateway upgrade unchanged. `LiveForkTest`, `MigratedForkTest`
-   and `UpgradedForkTest` run the user, keeper and integrator flows on both stacks as deployed, after the migration
-   alone, and after the upgrade.
+   The Foundry fork tests (`test/fork/Upgrade.fork.t.sol`) also run on their own. `UpgradeStateForkTest` compares
+   every stored value (config, whitelists, roles, balances, cooldown requests) and the deposit, mint, redeem and
+   withdraw quotes before and after an in-test upgrade in the same block. `LiveForkTest` and `UpgradedForkTest` run the user, keeper and integrator flows
+   on both stacks as deployed and after the upgrade.
 
 3. **Deploy** with `npx hardhat deploy --network ethereum`. The storage check runs before each contract's
    implementation is deployed, so a failure on a later contract leaves the earlier implementations deployed: run
@@ -667,118 +655,6 @@ shared implementation per contract (`<Contract>_Implementation`), though the liv
    `create-release` writes `releases/<instance>/<network>-<version>.json` for each deployed instance and refuses
    to overwrite an existing version: manifests are immutable. An implementation upgrade is a patch bump. It also
    refuses while an upgrade is still pending in the Safe, so the manifest only records what is live.
-
----
-
-## Migrating a Treasury
-
-The live Treasuries are not behind a proxy, so moving to the upgradeable Treasury means deploying one and handing
-the collateral over. `09_migrate_treasury.ts` (VUSD) and `vetbtc/10_vetbtc_migrate_treasury.ts` do this, and only
-when asked to with `MIGRATE_TREASURY=true`, so a routine deploy never starts a migration. Once a Treasury is behind a
-proxy, the script has nothing to migrate: code changes ship as upgrades, like the Gateway's.
-
-1. **Dry run on a fork.** Fork with anvil (`--gas-limit 16777216 --base-fee 0 --chain-id 1`: mainnet caps a tx at
-   2^24 gas, and the fork's base fee outruns the deploy's fee estimate), copy `deployments/ethereum` to
-   `deployments/localhost`, `export DEPLOYER=<deployer address>`, impersonate it, and run step 2 with
-   `--network localhost`. The impersonated Safe executes the batch, one tx per call rather than atomically, so the
-   Gateway upgrade lands a few blocks after `migrate`, in the batch's order. Then re-run without the flag to verify,
-   and run the Foundry fork tests against the node with `ETHEREUM_FORK_NODE_URL=http://127.0.0.1:8545
-   ETHEREUM_FORK_BLOCK_NUMBER=0`: they use the Treasury each token points at, so they exercise the new one.
-
-2. **Build the batch**:
-
-   ```bash
-   MIGRATE_TREASURY=true npx hardhat deploy --network ethereum \
-     --tags MigrateTreasury,SanctionsList,MigrateVetBTCTreasury,VetBTCSanctionsList,MultisigTxs
-   ```
-
-   Do not add the `StakingVault` or `SVetBTC` tags: they would run the vault scripts before the migration, which then
-   skip, and the sanctions list script refuses to queue its setter without the vault upgrade.
-
-   Before deploying anything, the script checks that the Safe is the live Treasury's admin, the token's owner and a
-   maintainer of every yield vault, that no admin transfer or delay change is pending on the live Treasury, that the
-   compiled Gateway's storage layout is compatible with the live one, and that no batch file is left over. It refuses
-   if this run already queued a call to the live Treasury (it would run before the copy and not be in it). The
-   deployer then deploys a Treasury proxy initialized with the live Treasury's admin, whose ProxyAdmin that admin
-   owns; `initialize` grants no other role, so nothing can change the new Treasury before the batch. The live
-   Treasury's record is kept as `<alias>_Previous`.
-
-   Everything else is a Safe call, read from the live Treasury and printed as a numbered list:
-   - whitelist the new Treasury on each yield vault
-   - add each collateral with its live vault, oracle and stale period
-   - grant every live role holder (found from `RoleGranted` events, kept only if `hasRole`)
-   - copy the price tolerance, swapper and pause flags, granting the Safe a role for the batch only when it needs one
-     it does not hold
-   - copy each token's peg band from the live Gateway (`updatePegBand`, after the price tolerance). A live band not
-     below the tolerance, which the Gateway ignores, fails the build: lower it on the Gateway first
-   - revoke anything the live Treasury does not have
-   - `updateTreasury`, then `migrate`
-   - remove the old Treasury from each yield vault's whitelist (shares move by plain transfer, so `migrate` does not
-     need it)
-   - upgrade the Gateway to this repo's implementation, which the deployer deploys last: the new Gateway prices
-     through the Treasury's peg band, so it goes live together with the Treasury that has one
-   - upgrade the StakingVault and set the new Treasury's sanctions list, which the sanctions list scripts deploy: the
-     new Gateway and StakingVault screen only through that list, so all three go live in the same transaction. These
-     calls are queued only in the run that queues the migration, never in a separate batch behind a pending one,
-     which would still execute against the old Treasury if the migration were rejected
-
-   The batch is recorded on `<alias>_Previous`, without the StakingVault and sanctions list calls. **Execute it as one
-   Safe transaction.** Between `updateTreasury` and
-   `migrate` the token points at a Treasury without collateral, and `migrate` reverts until `updateTreasury` has run.
-   The Gateway deploy scripts skip the upgrade until the migration has executed, so a routine run cannot queue it a
-   second time while the batch is pending.
-
-3. **While it is pending**, routine deploys leave `updateTreasury`, the whitelist and the YieldManager scripts alone.
-   The migration script rebuilds the batch from live state and **fails if it no longer matches the recorded one**: a
-   role revoked or a token paused after the build would be undone by executing it. Run it right before executing:
-
-   ```bash
-   npx hardhat deploy --network ethereum --tags MigrateTreasury,MigrateVetBTCTreasury
-   ```
-
-   If it fails, reject the proposal and run step 2 again, which rebuilds the batch for the same new Treasury. A
-   started admin transfer or admin delay change on the live Treasury cannot be copied, so the script refuses until
-   it is completed or cancelled. Do not run `create-release` (it refuses) or cut a release until the batch has
-   executed and been verified.
-
-   The check only sees what has executed. Before executing, make sure no Safe tx queued ahead of the batch changes
-   the live Treasury, and do not migrate during an incident: the batch would undo a change it does not know about.
-   A keeper action after the check is caught by step 4, which is why it follows the execution right away.
-
-   A Treasury code change made while the batch is pending ships as an ordinary upgrade of the new proxy. Ship it
-   before the batch executes: the proxy holds no collateral yet, and the batch's `addToWhitelist` runs the new code.
-   After the migration, a new `TokenConfig` field reads 0 for every token already whitelisted (a `depositCap` of 0
-   blocks every deposit), so an upgrade that adds one must queue its setter calls in the same Safe batch. The check
-   also fails if the Gateway or StakingVault code changed since the build: the queued upgrade points at the
-   implementation deployed then, so the batch is rebuilt.
-
-4. **Right after the Safe executes**, re-run the deploy without the flag. The migration script finds the block
-   `migrate` executed in and compares both Treasuries at that block: collateral list and order, configs, flags,
-   tolerance, swapper, admin, admin delay, every role's holders, and each peg band against the old Gateway's, read
-   at the block before since the batch upgraded the Gateway. It checks that the old Treasury held no collateral or
-   vault shares right after `migrate` (transfers sent to it later in the block do not count) and that
-   each vault whitelisted the new Treasury, then, read now since they follow `migrate` in the batch, that the vaults no
-   longer whitelist the old one and that the Gateway runs the implementation the batch carried. It fails listing every
-   difference. On success it deletes `<alias>_Previous`. Then:
-   - commit the artifacts (git keeps the deleted `_Previous` record)
-   - update the Treasury addresses (and their type, now a proxy) in this file and in
-     `test/helpers/Address.ethereum.sol`
-   - repoint keeper bots and monitoring at the new Treasury
-   - set the deposit caps in a Safe batch of `Treasury.updateDepositCap(token, cap)` per token (4.9): the migration
-     copies live state, so every token starts uncapped with net deposits at 0, and the migrated collateral is not
-     counted
-   - cut a release (major bump)
-
-   If it reports a difference, the batch undid a change made on the old Treasury, typically a keeper pause right
-   before execution: apply the change again on the new Treasury, whose role holders are the old one's. A change made
-   on either Treasury later in the migration's own block also shows up as a difference, and stays one, since that
-   block never changes. Once every reported difference is explained or applied again, delete
-   `<alias>_Previous.json` by hand and commit.
-
-5. **To abandon a pending migration** (never executed), copy `<alias>_Previous.json` back over `<alias>.json`,
-   remove its `linkedData` field, and delete `<alias>_Previous.json`, `<alias>_Proxy.json` and
-   `<alias>_ProxyAdmin.json`. Then reject the Safe proposal. The abandoned Treasury holds nothing and no roles but the
-   Safe's admin, so it can stay.
 
 ---
 

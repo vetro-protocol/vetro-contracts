@@ -11,20 +11,11 @@ const {VetBTC, VetBTCTreasury} = ContractAliases
  * Initialize args:
  * - peggedToken_: vetBTC token address
  * - admin_:       GOVERNOR (multisig) or deployer on local networks
- *
- * An existing Treasury that is not behind a proxy is kept: vetbtc/10_vetbtc_migrate_treasury.ts replaces it, moving
- * the collateral in the same Safe batch as updateTreasury.
  */
 const func: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
   const {deployments, getNamedAccounts} = hre
-  const {get, getOrNull} = deployments
+  const {get} = deployments
   const {deployer} = await getNamedAccounts()
-
-  const existing = await getOrNull(VetBTCTreasury)
-  if (existing && !(await getOrNull(`${VetBTCTreasury}_Proxy`))) {
-    console.log(`Keeping ${VetBTCTreasury} at ${existing.address}: not behind a proxy, replace it through a migration`)
-    return
-  }
 
   const {address: vetBTCAddress} = await get(VetBTC)
   const admin = ['hardhat', 'localhost'].includes(hre.network.name) ? deployer : Address.GOVERNOR || deployer
