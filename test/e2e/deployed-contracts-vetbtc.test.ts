@@ -4,10 +4,10 @@ import {describeStack} from './stack-suite'
  * E2E tests for the deployed vetBTC stack, see stack-suite.ts
  *
  * Usage:
- *   RELEASE_FILE=vetbtc/ethereum-1.1.1.json npx hardhat test test/e2e/deployed-contracts-vetbtc.test.ts
+ *   RELEASE_FILE=vetbtc/ethereum-2.0.0.json npx hardhat test test/e2e/deployed-contracts-vetbtc.test.ts
  */
 describeStack({
-  defaultRelease: 'vetbtc/ethereum-1.1.1.json',
+  defaultRelease: 'vetbtc/ethereum-2.0.0.json',
   sharesLabel: 'svetBTC',
   amountDivisor: 10000,
   tokens: [

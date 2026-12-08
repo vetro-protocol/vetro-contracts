@@ -17,7 +17,7 @@ set -e
 #   ./scripts/run-e2e-tests.sh                                    # Uses defaults
 #   ./scripts/run-e2e-tests.sh vusd/ethereum-1.1.0.json           # Specific release
 #   ./scripts/run-e2e-tests.sh vusd/ethereum-1.1.0.json ethereum  # Explicit network
-#   ./scripts/run-e2e-tests.sh vetbtc/ethereum-1.1.1.json         # vetBTC suite
+#   ./scripts/run-e2e-tests.sh vetbtc/ethereum-2.0.0.json         # vetBTC suite
 #
 # Environment Variables (set in .env):
 #   ETHEREUM_NODE_URL     - RPC URL for ethereum fork (required)
