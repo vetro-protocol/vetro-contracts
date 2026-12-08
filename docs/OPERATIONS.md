@@ -20,11 +20,13 @@ Canonical addresses live in the latest release manifest under [`releases/vusd/`]
 | Contract            | Address                                      | Type            |
 |---------------------|----------------------------------------------|-----------------|
 | VUSD (PeggedToken)  | `0xCa83DDE9c22254f58e771bE5E157773212AcBAc3` | Non-upgradeable |
-| Treasury            | `0xC8317A10385BE07901A4c9ee3d06E1D83AE378c9` | Non-upgradeable |
+| Treasury            | `0x32e947FE3A8e978FBE1CEEab8d51bC7a9c881b3e` | TUP Proxy       |
+| Treasury impl       | `0x52808C6faa6D53eb80687a95eBFBBfB72a4bd7E1` | -               |
 | Gateway             | `0xDaD503f8B9d42bb7af3AfC588358D30163e4416F` | TUP Proxy       |
-| Gateway impl        | `0x7AFcFcC9619272B4610dDB1E98e6f0cF8E765C81` | -               |
+| Gateway impl        | `0xc380FC15Ed30E6D22BdE047865489554a5F2e627` | -               |
 | StakingVault (sVUSD)| `0x476310E34D2810f7d79C43A74E4D79405bd7a925` | TUP Proxy       |
 | YieldDistributor    | `0x55745265Ba172378cf45d224F09F0673cB470cef` | TUP Proxy       |
+| SanctionsList       | `0x9C4b38C418F3526A298329CcF6aA642e934d9359` | Non-upgradeable |
 
 ### VUSD Whitelisted Collateral
 
@@ -32,6 +34,7 @@ Canonical addresses live in the latest release manifest under [`releases/vusd/`]
 |-------|---------|-------------|--------------------|-------|---------|
 | USDC  | `0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48` | `0xe3DA4B83C9dd4c4D185ecE42077462b3F35c454a` | `0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6` | 24h | 3 bps |
 | USDT  | `0xdAC17F958D2ee523a2206206994597C13D831ec7` | `0x6d134cAAD0CA29Cd6ea145f6C0DC766076690547` | `0x3E7d1eAB13ad0104d2750B8863b489D65364e32D` | 24h | 3 bps |
+| frxUSD | `0xCAcd6fd266aF91b8AeD52aCCc382b4e165586E29` | `0xBd44B65cE2b7c736724E0AE7e008CE3Fb00697d8` | `0x9B4a96210bc8D9D55b1908B465D8B0de68B7fF83` | 25h | 0 bps |
 
 ### VUSD Live Settings
 
@@ -40,8 +43,8 @@ Canonical addresses live in the latest release manifest under [`releases/vusd/`]
 | `mintLimit` | 100,000,000 VUSD |
 | `withdrawalDelay` | 120 seconds (2 min) |
 | `priceTolerance` | 100 bps (1%) |
-| `mintFee` / `redeemFee` | 0 bps on all tokens |
-| `pegBand` | 3 bps on USDC and USDT |
+| `mintFee` / `redeemFee` | 0 bps / 7 bps on USDC, USDT, frxUSD |
+| `pegBand` | 3 bps on USDC and USDT, 0 on frxUSD |
 | `depositCap` | Uncapped on all tokens (set after the Treasury migration) |
 
 ---
