@@ -1,5 +1,6 @@
-import {UpgradableContracts, ContractAliases} from '../../../helpers'
-import {GatewaySetup, gatewayDeployScript} from '../../../helpers/gateway'
+import {DeployFunction} from 'hardhat-deploy/types'
+import {HardhatRuntimeEnvironment} from 'hardhat/types'
+import {deployUpgradable, UpgradableContracts, ContractAliases} from '../../../helpers'
 import {VetBTCGatewayConfig} from '../../../config'
 
 const {VetBTC, VetBTCGateway} = ContractAliases
@@ -11,17 +12,19 @@ const {VetBTC, VetBTCGateway} = ContractAliases
  * - asset_:           vetBTC token address
  * - mintLimit_:       maximum total mint cap
  * - withdrawalDelay_: withdrawal delay in seconds
- *
- * The upgrade of a live Gateway rides in the Treasury migration batch (10_vetbtc_migrate_treasury.ts), see
- * deploy/helpers/gateway.ts.
  */
-export const vetBTCGatewaySetup: GatewaySetup = {
-  peggedTokenAlias: VetBTC,
-  contractConfig: UpgradableContracts.VetBTCGateway,
-  config: VetBTCGatewayConfig,
-}
+const func: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
+  const {deployments} = hre
+  const {get} = deployments
 
-const func = gatewayDeployScript(vetBTCGatewaySetup)
+  const {address: vetBTCAddress} = await get(VetBTC)
+
+  await deployUpgradable({
+    hre,
+    contractConfig: UpgradableContracts.VetBTCGateway,
+    initializeArgs: [vetBTCAddress, VetBTCGatewayConfig.mintLimit, VetBTCGatewayConfig.withdrawalDelay],
+  })
+}
 
 func.tags = [VetBTCGateway]
 func.dependencies = [VetBTC]

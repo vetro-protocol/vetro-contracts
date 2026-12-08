@@ -3,7 +3,6 @@ import {HardhatRuntimeEnvironment} from 'hardhat/types'
 import {deployNonUpgradeable} from '.'
 import {getImplementation} from './eip1967'
 import {queuedMultiSigTxs, saveForMultiSigBatchExecution} from './gnosis-safe'
-import {isTreasuryMigratedOrQueued} from './treasury-migration'
 import Address from './address'
 
 const {log} = console
@@ -17,7 +16,7 @@ interface SanctionsListAliases {
 
 /**
  * The StakingVault screens only through the list, so the list must not go live while the vault still runs code that
- * ignores it. Its script skips when it runs before the migration script, as with an explicit StakingVault tag.
+ * ignores it.
  */
 const assertVaultUpgraded = async (
   hre: HardhatRuntimeEnvironment,
@@ -35,10 +34,7 @@ const assertVaultUpgraded = async (
   if (!differences && sameAddress(await getImplementation(hre.ethers.provider, proxy), recorded)) return
   const {address: proxyAdmin} = await get(`${alias}_ProxyAdmin`)
   if (queuedMultiSigTxs().some(({to}) => sameAddress(to, proxyAdmin))) return
-  throw Error(
-    `${alias} still runs code without the sanctions check and this run did not queue its upgrade. Run the migration ` +
-      'with the sanctions list tags only: an explicit StakingVault tag runs the vault script before the migration.'
-  )
+  throw Error(`${alias} still runs code without the sanctions check and this run did not queue its upgrade`)
 }
 
 /**
@@ -46,22 +42,12 @@ const assertVaultUpgraded = async (
  * Gateway and StakingVault check.
  *
  * They check the blacklist only through this list, so `updateSanctionsList` is queued in the same Safe batch as their
- * upgrade. A Treasury from before the migration has no list: the setter then goes to the new Treasury, in the run that
- * queues the migration, so it executes in the same transaction.
+ * upgrade.
  */
 export const deploySanctionsList = async (
   hre: HardhatRuntimeEnvironment,
   {listAlias, peggedTokenAlias, treasuryAlias, stakingVault}: SanctionsListAliases
 ): Promise<void> => {
-  if (!(await isTreasuryMigratedOrQueued(hre, {peggedTokenAlias, treasuryAlias}))) {
-    log(
-      chalk.yellow(
-        `${listAlias}: the live Treasury predates the migration, the list ships in the run that queues the migration`
-      )
-    )
-    return
-  }
-
   await assertVaultUpgraded(hre, stakingVault)
 
   const {get, read, execute, catchUnknownSigner} = hre.deployments
@@ -73,25 +59,18 @@ export const deploySanctionsList = async (
   const {address: peggedToken} = await get(peggedTokenAlias)
   const {address: list} = await deployNonUpgradeable(hre, listAlias, [peggedToken, oracle], 'SanctionsList')
 
-  let current: string | undefined
-  try {
-    current = await read(treasuryAlias, 'sanctionsList')
-  } catch {
-    // Live implementation predates the list: its upgrade is queued earlier in this batch
-  }
-  if (current && getAddress(current) === getAddress(list)) {
+  const current: string = await read(treasuryAlias, 'sanctionsList')
+  if (getAddress(current) === getAddress(list)) {
     log(chalk.blue(`${treasuryAlias}: sanctions list already ${list}`))
     return
   }
 
   // owner() is the DEFAULT_ADMIN_ROLE holder (AccessControlDefaultAdminRules)
   const admin: string = await read(treasuryAlias, 'owner')
-  // `execute` estimates gas before it checks the signer, and the estimate reverts while the live implementation has no
-  // setter yet. A fixed limit skips it so the setter is queued right after the upgrade.
-  const options = current === undefined ? {from: admin, log: true, gasLimit: 100_000} : {from: admin, log: true}
-  const multiSigTx = await catchUnknownSigner(execute(treasuryAlias, options, 'updateSanctionsList', list), {
-    log: true,
-  })
+  const multiSigTx = await catchUnknownSigner(
+    execute(treasuryAlias, {from: admin, log: true}, 'updateSanctionsList', list),
+    {log: true}
+  )
   if (multiSigTx) {
     await saveForMultiSigBatchExecution(multiSigTx)
     log(chalk.yellow(`  ⧗ ${treasuryAlias}.updateSanctionsList(${list}) queued for the Safe batch`))
