@@ -286,7 +286,7 @@ deploy/
         │   ├── 06_whitelist_tokens.ts   # Whitelist collateral tokens
         │   ├── 07_chainlink_feed_adapter.ts
         │   ├── 08_yield_manager.ts
-        │   └── 10_sanctions_list.ts
+        │   └── 09_sanctions_list.ts
         ├── vetbtc/                  # vetBTC stack, same pattern plus its price feeds
         └── 99_multisig_txs.ts       # Execute queued multisig transactions (runs last)
 ```
