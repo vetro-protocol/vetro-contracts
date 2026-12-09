@@ -32,9 +32,13 @@ import {INSTANCES} from './helpers/instances'
  * pending, and the deploy-time owner in the constructor args goes stale after the governance handover.
  *
  * Versioning convention: manifests are IMMUTABLE once cut; the task refuses to overwrite an existing version.
- * Bump on every change to the deployed composition:
- *   major = core redeploy; minor = additive (new contract, new collateral);
- *   patch = in-place implementation upgrade or config-only change.
+ * Cut one on every change to the deployed composition, versioned by whether contract code changed:
+ *   major = core redeploy;
+ *   minor = new contract code goes live, i.e. code whose source is not in the previous release's tag (e.g. an
+ *   implementation upgrade to changed code);
+ *   patch = no new code: a deployment of source already in the previous release's tag (e.g. a price feed or a
+ *   replacement periphery contract), a new collateral, or a config change.
+ * State the manifest does not record, such as deposit caps or net deposits, needs no release.
  * The release-to-release delta is mechanical:
  *   git diff --no-index releases/<inst>/<net>-<old>.json releases/<inst>/<net>-<new>.json
  *

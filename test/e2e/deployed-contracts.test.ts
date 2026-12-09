@@ -4,10 +4,10 @@ import {describeStack} from './stack-suite'
  * E2E tests for the deployed VUSD stack, see stack-suite.ts
  *
  * Usage:
- *   RELEASE_FILE=vusd/ethereum-2.0.0.json npx hardhat test test/e2e/deployed-contracts.test.ts
+ *   RELEASE_FILE=vusd/ethereum-2.0.1.json npx hardhat test test/e2e/deployed-contracts.test.ts
  */
 describeStack({
-  defaultRelease: 'vusd/ethereum-2.0.0.json',
+  defaultRelease: 'vusd/ethereum-2.0.1.json',
   sharesLabel: 'sVUSD',
   amountDivisor: 1,
   tokens: [

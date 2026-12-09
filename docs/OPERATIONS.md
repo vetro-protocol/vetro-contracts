@@ -27,14 +27,17 @@ Canonical addresses live in the latest release manifest under [`releases/vusd/`]
 | StakingVault (sVUSD)| `0x476310E34D2810f7d79C43A74E4D79405bd7a925` | TUP Proxy       |
 | YieldDistributor    | `0x55745265Ba172378cf45d224F09F0673cB470cef` | TUP Proxy       |
 | SanctionsList       | `0x9C4b38C418F3526A298329CcF6aA642e934d9359` | Non-upgradeable |
+| UsdcPriceFeed       | `0x8f47E5aD7bd999ECc35E3e260b5EDcC067e010db` | Adapter         |
+| UsdtPriceFeed       | `0xFC684D40B0aD5FF66bCA26f2fc61e5A886B98304` | Adapter         |
+| FrxUsdPriceFeed     | `0x4E0a3b4EB0D4cDF71d6793363a25795C3d41c0F9` | Adapter         |
 
 ### VUSD Whitelisted Collateral
 
-| Token | Address | Yield Vault | Oracle (Chainlink) | Stale | pegBand |
+| Token | Address | Yield Vault | Oracle (USD, 18 dec.) | Stale | pegBand |
 |-------|---------|-------------|--------------------|-------|---------|
-| USDC  | `0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48` | `0xe3DA4B83C9dd4c4D185ecE42077462b3F35c454a` | `0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6` | 24h | 3 bps |
-| USDT  | `0xdAC17F958D2ee523a2206206994597C13D831ec7` | `0x6d134cAAD0CA29Cd6ea145f6C0DC766076690547` | `0x3E7d1eAB13ad0104d2750B8863b489D65364e32D` | 24h | 3 bps |
-| frxUSD | `0xCAcd6fd266aF91b8AeD52aCCc382b4e165586E29` | `0xBd44B65cE2b7c736724E0AE7e008CE3Fb00697d8` | `0x9B4a96210bc8D9D55b1908B465D8B0de68B7fF83` | 25h | 0 bps |
+| USDC  | `0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48` | `0xe3DA4B83C9dd4c4D185ecE42077462b3F35c454a` | `0x8f47E5aD7bd999ECc35E3e260b5EDcC067e010db` (min of Chainlink USDC/USD and Curve EMA USDC/PYUSD x PYUSD/USD, 100 bps) | 25h | 3 bps |
+| USDT  | `0xdAC17F958D2ee523a2206206994597C13D831ec7` | `0x6d134cAAD0CA29Cd6ea145f6C0DC766076690547` | `0xFC684D40B0aD5FF66bCA26f2fc61e5A886B98304` (min of Chainlink USDT/USD and Curve EMA USDT/USDC x USDC/USD, 100 bps) | 25h | 3 bps |
+| frxUSD | `0xCAcd6fd266aF91b8AeD52aCCc382b4e165586E29` | `0xBd44B65cE2b7c736724E0AE7e008CE3Fb00697d8` | `0x4E0a3b4EB0D4cDF71d6793363a25795C3d41c0F9` (min of Chainlink frxUSD/USD and Curve EMA frxUSD/crvUSD x crvUSD/USD, 100 bps) | 25h | 0 bps |
 
 ### VUSD Live Settings
 
@@ -61,16 +64,17 @@ Canonical addresses live in the latest release manifest under [`releases/vusd/`]
 | StakingVault (svetBTC) | `0x0cB9D84d4bcEc8d3D5B2d99a6F07f4605325987e` | TUP Proxy       |
 | VetBTCYieldDistributor | `0xd74bcf1299176E98899bA2e86dD2C9aE089F5276` | TUP Proxy       |
 | VetBTCSanctionsList    | `0x2735759beC143b090d04A00D93813B991E3Ef5CF` | Non-upgradeable |
-| FixedPriceFeedAdapter (WBTC/BTC) | `0x032A35daDA672B394525881f789a3B4E7734C76C` | Adapter |
-| DerivedPriceFeedAdapter (cbBTC/BTC) | `0x33F1E44DB47400C9BD6221962712D882Adb8fFA6` | Adapter |
+| FixedPriceFeedAdapter (WBTC, 1.0) | `0x032A35daDA672B394525881f789a3B4E7734C76C` | Adapter |
+| CbBtcWbtcPriceFeed     | `0x22A887c331986f4AFB1A67a07a03c9B533C6bF57` | Adapter         |
+| HemiBtcWbtcPriceFeed   | `0x0101d4D60cC8079EA35E32f3946767b02589CD0D` | Adapter         |
 
 ### vetBTC Whitelisted Collateral
 
-| Token   | Address                                      | Yield Vault                                  | Oracle (BTC denom)                           | Oracle dec. | Stale | pegBand |
+| Token   | Address                                      | Yield Vault                                  | Oracle (WBTC denom)                          | Oracle dec. | Stale | pegBand |
 |---------|----------------------------------------------|----------------------------------------------|----------------------------------------------|---|-------|---------|
-| WBTC    | `0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599` | `0x30c410D92e54B2b492D725D6CEBed98891817C91` | `0xfdFD9C85aD200c506Cf9e21F1FD8dd01932FBB23` (Chainlink WBTC/BTC) | 8  | 25h | 0 bps |
-| cbBTC   | `0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf` | `0xD954d72D885f8409bCBe3f15ad2fc3EcA4a5Ba33` | `0x33F1E44DB47400C9BD6221962712D882Adb8fFA6` (Derived cbBTC/USD÷BTC/USD) | 8  | 24h | 0 bps |
-| hemiBTC | `0x06ea695B91700071B161A434fED42D1DcbAD9f00` | `0x54b8a87c9f85Dd2515CaAE1fad2dd85199900076` | `0x7Ff41654D1551F01E622e2b1050EA027a3A6C9dc` (Chainlink HEMIBTC/BTC) | 18 | 24h | 0 bps |
+| WBTC    | `0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599` | `0x30c410D92e54B2b492D725D6CEBed98891817C91` | `0x032A35daDA672B394525881f789a3B4E7734C76C` (fixed 1.0) | 8  | 25h | 0 bps |
+| cbBTC   | `0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf` | `0xD954d72D885f8409bCBe3f15ad2fc3EcA4a5Ba33` | `0x22A887c331986f4AFB1A67a07a03c9B533C6bF57` (min of Chainlink cbBTC/USD÷BTC/USD÷WBTC/BTC and Curve EMA cbBTC/WBTC, 200 bps) | 18 | 25h | 0 bps |
+| hemiBTC | `0x06ea695B91700071B161A434fED42D1DcbAD9f00` | `0x54b8a87c9f85Dd2515CaAE1fad2dd85199900076` | `0x0101d4D60cC8079EA35E32f3946767b02589CD0D` (min of Chainlink HEMIBTC/BTC÷WBTC/BTC and Curve EMA hemiBTC/WBTC, 250 bps) | 18 | 25h | 0 bps |
 
 Note: the hemiBTC yield vault is a `WhitelistedYieldVault`. Before the Treasury can deposit
 hemiBTC into the vault, the vault owner must call `addToWhitelist(VetBTCTreasury)` on the
@@ -653,8 +657,10 @@ contract (`<Contract>_Implementation`).
    share price, pending yield) are listed for review. Reading past blocks needs an archive RPC.
 
    `create-release` writes `releases/<instance>/<network>-<version>.json` for each deployed instance and refuses
-   to overwrite an existing version: manifests are immutable. An implementation upgrade is a patch bump. It also
-   refuses while an upgrade is still pending in the Safe, so the manifest only records what is live.
+   to overwrite an existing version: manifests are immutable. Live code whose source is not in the previous
+   release's tag is a minor bump; deploying source already in that tag (a price feed, a replacement periphery
+   contract) or a config change is a patch, as `create-release` documents. It also refuses while an upgrade is
+   still pending in the Safe, so the manifest only records what is live.
 
 ---
 
