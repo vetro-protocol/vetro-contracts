@@ -1,6 +1,6 @@
 {
-  "version": "2.0.1",
-  "notes": "priced in WBTC: WBTC fixed at 1.0, cbBTC and hemiBTC on WBTC-quoted min price feeds, 25h stale period",
+  "version": "2.0.2",
+  "notes": "YieldManager v2: APR and 7-day drip caps",
   "network": "ethereum",
   "chainId": 1,
   "instance": "vetbtc",
@@ -31,7 +31,7 @@
       "proxyAdmin": "0xe419724cd740E6033AE3f69f027dfFC70eEf6f5e"
     },
     "YieldManager": {
-      "address": "0x7E8Ca0594457C944C7b07dF7b9ba1C06360994ba"
+      "address": "0x6538d6a3c7bf32D7d5aBe3663253a2A49099C96c"
     }
   },
   "oracles": {

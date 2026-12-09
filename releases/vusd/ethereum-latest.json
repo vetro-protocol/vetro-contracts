@@ -1,6 +1,6 @@
 {
-  "version": "2.0.1",
-  "notes": "USDT, USDC and frxUSD on min(Chainlink, Curve EMA) price feeds, 25h stale period",
+  "version": "2.0.2",
+  "notes": "YieldManager v2: APR and 7-day drip caps",
   "network": "ethereum",
   "chainId": 1,
   "instance": "vusd",
@@ -31,7 +31,7 @@
       "proxyAdmin": "0xDd751f2B4FA3445C7befa39cf981b6bEc1FeB1B1"
     },
     "YieldManager": {
-      "address": "0x964d0E0C1fc7eCB2061A4e7e011e3F2406daC33e"
+      "address": "0x4606fbD358874B99C8f3D1Ae2B35c11783eB9CbB"
     }
   },
   "oracles": {
