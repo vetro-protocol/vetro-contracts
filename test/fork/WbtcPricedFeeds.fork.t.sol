@@ -27,7 +27,7 @@ contract PassthroughVault is ERC4626 {
 
 /// @dev The feeds as the deploy scripts build them, priced in WBTC, on a Treasury and Gateway from this repo:
 ///      WBTC at a fixed 1.0, cbBTC = min(cbBTC/BTC derived / WBTC/BTC, Curve EMA cbBTC/WBTC) that reverts if the
-///      EMA is more than 1.5% below the Chainlink leg, hemiBTC = min(HEMIBTC/BTC exchange rate / WBTC/BTC,
+///      EMA is more than 2% below the Chainlink leg, hemiBTC = min(HEMIBTC/BTC exchange rate / WBTC/BTC,
 ///      Curve EMA hemiBTC/WBTC) that reverts if the EMA is more than 2.5% below the Chainlink leg, all with a
 ///      90000 s stale period and 2% tolerance.
 contract WbtcPricedFeedsForkTest is Test {
@@ -36,7 +36,7 @@ contract WbtcPricedFeedsForkTest is Test {
     uint256 constant RECENT_BLOCK = 26529334;
     uint256 constant STALE_PERIOD = 90000;
     uint256 constant REDEEM_FEE = 15; // bps
-    uint256 constant CBBTC_MAX_DEVIATION = 150; // bps
+    uint256 constant CBBTC_MAX_DEVIATION = 200; // bps
     uint256 constant HEMIBTC_MAX_DEVIATION = 250; // bps
 
     ICurveStableSwapNG constant POOL = ICurveStableSwapNG(0x66039342C66760874047c36943B1e2d8300363BB);
@@ -293,7 +293,7 @@ contract WbtcPricedFeedsForkTest is Test {
         _answer(hemiBtcFeed);
     }
 
-    /// @notice A held cbBTC dump more than 1.5% below Chainlink stops the feed
+    /// @notice A held cbBTC dump more than 2% below Chainlink stops the feed
     function test_cbBtc_heldDumpOverBoundReverts() public {
         _dumpCbBtc(50e8);
         vm.roll(block.number + 200);

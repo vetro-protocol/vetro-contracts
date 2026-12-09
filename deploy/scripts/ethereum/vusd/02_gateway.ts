@@ -1,7 +1,7 @@
 import {DeployFunction} from 'hardhat-deploy/types'
 import {HardhatRuntimeEnvironment} from 'hardhat/types'
-import {deployUpgradable, UpgradableContracts, ContractAliases} from '../../helpers'
-import {GatewayConfig} from '../../config'
+import {deployUpgradable, UpgradableContracts, ContractAliases} from '../../../helpers'
+import {GatewayConfig} from '../../../config'
 
 const {PeggedToken, Gateway} = ContractAliases
 

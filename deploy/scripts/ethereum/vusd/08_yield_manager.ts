@@ -1,7 +1,7 @@
 import {DeployFunction} from 'hardhat-deploy/types'
 import {HardhatRuntimeEnvironment} from 'hardhat/types'
-import {deployNonUpgradeable, grantRoleIfNeeded, revokeRoleIfNeeded, ContractAliases} from '../../helpers'
-import {YieldManagerConfig} from '../../config'
+import {deployNonUpgradeable, grantRoleIfNeeded, revokeRoleIfNeeded, ContractAliases} from '../../../helpers'
+import {YieldManagerConfig} from '../../../config'
 
 const {PeggedToken, Treasury, YieldDistributor, YieldManager} = ContractAliases
 

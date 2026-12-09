@@ -1,7 +1,7 @@
 import {DeployFunction} from 'hardhat-deploy/types'
 import {HardhatRuntimeEnvironment} from 'hardhat/types'
-import {deployNonUpgradeable, ContractAliases} from '../../helpers'
-import Address from '../../helpers/address'
+import {deployNonUpgradeable, ContractAliases} from '../../../helpers'
+import Address from '../../../helpers/address'
 
 const {ChainlinkFeedAdapter} = ContractAliases
 

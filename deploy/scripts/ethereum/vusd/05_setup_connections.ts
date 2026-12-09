@@ -1,6 +1,6 @@
 import {DeployFunction} from 'hardhat-deploy/types'
 import {HardhatRuntimeEnvironment} from 'hardhat/types'
-import {updateParamIfNeeded, ContractAliases} from '../../helpers'
+import {updateParamIfNeeded, ContractAliases} from '../../../helpers'
 
 const {PeggedToken, Treasury, Gateway, StakingVault, YieldDistributor} = ContractAliases
 
