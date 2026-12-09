@@ -7,7 +7,7 @@ import {describeStack} from './stack-suite'
  *   RELEASE_FILE=vusd/ethereum-2.0.1.json npx hardhat test test/e2e/deployed-contracts.test.ts
  */
 describeStack({
-  defaultRelease: 'vusd/ethereum-2.0.1.json',
+  defaultRelease: 'vusd/ethereum-latest.json',
   sharesLabel: 'sVUSD',
   amountDivisor: 1,
   tokens: [

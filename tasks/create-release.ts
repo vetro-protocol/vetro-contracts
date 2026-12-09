@@ -31,6 +31,10 @@ import {INSTANCES} from './helpers/instances'
  * name/symbol and the owner are read on-chain. The task refuses while an upgrade queued for the Safe is still
  * pending, and the deploy-time owner in the constructor args goes stale after the governance handover.
  *
+ * Each run also overwrites releases/<instance>/<network>-latest.json with the same content, so the release PR shows
+ * the delta as a diff of that file and `git log -p` on it is the release history. It is never moved back to an older
+ * version.
+ *
  * Versioning convention: manifests are IMMUTABLE once cut; the task refuses to overwrite an existing version.
  * Cut one on every change to the deployed composition, versioned by whether contract code changed:
  *   major = core redeploy;
@@ -40,6 +44,7 @@ import {INSTANCES} from './helpers/instances'
  *   replacement periphery contract), a new collateral, or a config change.
  * State the manifest does not record, such as deposit caps or net deposits, needs no release.
  * The release-to-release delta is mechanical:
+ *   git diff releases/<inst>/<net>-latest.json        # before committing a new release
  *   git diff --no-index releases/<inst>/<net>-<old>.json releases/<inst>/<net>-<new>.json
  *
  * Usage:
@@ -52,6 +57,24 @@ import {INSTANCES} from './helpers/instances'
 const OPTIONAL_ROLES = ['YieldManager']
 
 const readJson = (file: string) => JSON.parse(fs.readFileSync(file).toString())
+
+// Compares `x.y.z[-pre]` versions; a pre-release sorts before its release
+const compareVersions = (a: string, b: string): number => {
+  const parse = (v: string) => {
+    const [core, pre] = v.split('-', 2)
+    return {core: core.split('.').map(Number), pre}
+  }
+  const x = parse(a)
+  const y = parse(b)
+  for (let i = 0; i < 3; i++) {
+    const d = (x.core[i] ?? 0) - (y.core[i] ?? 0)
+    if (d) return d
+  }
+  if (x.pre === y.pre) return 0
+  if (!x.pre) return 1
+  if (!y.pre) return -1
+  return x.pre < y.pre ? -1 : 1
+}
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 task(
@@ -84,7 +107,7 @@ task(
       if (/_(Proxy|ProxyAdmin|Implementation)\.json$/.test(file)) continue
       deployedAliases[get(file.replace('.json', '')).address.toLowerCase()] = file.replace('.json', '')
     }
-    const pending: {file: string; data: any}[] = []
+    const pending: {file: string; latest: string; data: any}[] = []
 
     for (const instDir of targets) {
       const roles = INSTANCES[instDir]
@@ -160,7 +183,11 @@ task(
         governance: {owner: await gateway.owner()},
       }
 
-      pending.push({file: `releases/${instDir}/${network}-${release}.json`, data: releaseData})
+      pending.push({
+        file: `releases/${instDir}/${network}-${release}.json`,
+        latest: `releases/${instDir}/${network}-latest.json`,
+        data: releaseData,
+      })
     }
 
     if (!pending.length) {
@@ -173,10 +200,22 @@ task(
       throw new Error(`Release already exists, bump the version: ${taken.join(', ')}. Nothing written.`)
     }
 
-    for (const {file, data} of pending) {
+    // A release cut for an older version (e.g. a backfill) must not move latest back
+    const behind = pending.flatMap(({latest}) => {
+      if (!fs.existsSync(latest)) return []
+      const {version} = readJson(latest)
+      return compareVersions(release, version) < 0 ? [`${latest} (${version})`] : []
+    })
+    if (behind.length) {
+      throw new Error(`${release} is older than the latest release: ${behind.join(', ')}. Nothing written.`)
+    }
+
+    for (const {file, latest, data} of pending) {
+      const json = `${JSON.stringify(data, null, 2)}\n`
       fs.mkdirSync(file.slice(0, file.lastIndexOf('/')), {recursive: true})
-      fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`)
-      console.log(`Wrote ${file}`)
+      fs.writeFileSync(file, json)
+      fs.writeFileSync(latest, json)
+      console.log(`Wrote ${file} (and ${latest})`)
     }
   })
 
