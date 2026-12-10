@@ -62,6 +62,8 @@ interface ReleaseConfig {
 }
 
 const ONE_DAY = 24 * 60 * 60
+// 1 bp: how far a price can move between a preview and the tx a block later
+const SLIPPAGE_DIVISOR = 10_000
 // Ronin bridge exploiter, on the OFAC list
 const OFAC_LISTED = '0x098B716B8Aaf21512996dC57EB0615e2383E2f96'
 
@@ -234,7 +236,8 @@ export const describeStack = (config: StackConfig) => {
             const received = peggedTokenAfter.sub(peggedTokenBefore)
             console.log(`    Received: ${formatUnits(received, 18)} PeggedToken`)
 
-            expect(received).to.equal(expectedPeggedToken)
+            // A Curve EMA leg moves every block, so the deposit prices a block after the preview
+            expect(received).to.be.closeTo(expectedPeggedToken, expectedPeggedToken.div(SLIPPAGE_DIVISOR))
           })
 
           it(`should allow user to mint exact PeggedToken amount with ${token.symbol}`, async function () {
@@ -248,16 +251,21 @@ export const describeStack = (config: StackConfig) => {
               }`
             )
 
-            await erc20[token.symbol].connect(user1).approve(gateway.address, required)
+            // A Curve EMA leg moves every block, so the mint needs room above the preview
+            const maxAmountIn = required.add(required.div(SLIPPAGE_DIVISOR))
+            await erc20[token.symbol].connect(user1).approve(gateway.address, maxAmountIn)
 
             const peggedTokenBefore = await peggedToken.balanceOf(user1.address)
-            await gateway.connect(user1).mint(token.address, mintAmount, required, user1.address)
+            const tokenBefore = await erc20[token.symbol].balanceOf(user1.address)
+            await gateway.connect(user1).mint(token.address, mintAmount, maxAmountIn, user1.address)
             const peggedTokenAfter = await peggedToken.balanceOf(user1.address)
 
             const received = peggedTokenAfter.sub(peggedTokenBefore)
             console.log(`    Received: ${formatUnits(received, 18)} PeggedToken`)
 
             expect(received).to.equal(mintAmount)
+            const spent = tokenBefore.sub(await erc20[token.symbol].balanceOf(user1.address))
+            expect(spent).to.be.closeTo(required, required.div(SLIPPAGE_DIVISOR))
           })
         }
       })
@@ -514,6 +522,12 @@ export const describeStack = (config: StackConfig) => {
 
     describe('4. View Functions Verification', function () {
       this.timeout(60000)
+
+      before(async function () {
+        this.timeout(300000)
+        // Re-fork for fresh oracle data: earlier tests fast-forwarded time past the feeds' own max ages
+        await setupForkAndRoles()
+      })
 
       it('should return correct treasury reserve', async function () {
         const reserve = await treasury.reserve()

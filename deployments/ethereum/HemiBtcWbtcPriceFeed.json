@@ -1,0 +1,422 @@
+{
+  "address": "0x0101d4D60cC8079EA35E32f3946767b02589CD0D",
+  "abi": [
+    {
+      "inputs": [
+        {
+          "internalType": "contract AggregatorV2V3Interface",
+          "name": "feedA_",
+          "type": "address"
+        },
+        {
+          "internalType": "contract AggregatorV2V3Interface",
+          "name": "feedB_",
+          "type": "address"
+        },
+        {
+          "internalType": "uint8",
+          "name": "decimals_",
+          "type": "uint8"
+        },
+        {
+          "internalType": "uint256",
+          "name": "maxDeviation_",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "nonpayable",
+      "type": "constructor"
+    },
+    {
+      "inputs": [],
+      "name": "HistoricalRoundsNotSupported",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "InvalidPrice",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "InvalidTimestamp",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "MaxDeviationExceeded",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "MaxDeviationTooHigh",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "OutputDecimalsTooLow",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "ZeroAddress",
+      "type": "error"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "int256",
+          "name": "current",
+          "type": "int256"
+        },
+        {
+          "indexed": true,
+          "internalType": "uint256",
+          "name": "roundId",
+          "type": "uint256"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "updatedAt",
+          "type": "uint256"
+        }
+      ],
+      "name": "AnswerUpdated",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "uint256",
+          "name": "roundId",
+          "type": "uint256"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "startedBy",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "startedAt",
+          "type": "uint256"
+        }
+      ],
+      "name": "NewRound",
+      "type": "event"
+    },
+    {
+      "inputs": [],
+      "name": "decimals",
+      "outputs": [
+        {
+          "internalType": "uint8",
+          "name": "",
+          "type": "uint8"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "description",
+      "outputs": [
+        {
+          "internalType": "string",
+          "name": "",
+          "type": "string"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "feedA",
+      "outputs": [
+        {
+          "internalType": "contract AggregatorV2V3Interface",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "feedB",
+      "outputs": [
+        {
+          "internalType": "contract AggregatorV2V3Interface",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "name": "getAnswer",
+      "outputs": [
+        {
+          "internalType": "int256",
+          "name": "",
+          "type": "int256"
+        }
+      ],
+      "stateMutability": "pure",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint80",
+          "name": "",
+          "type": "uint80"
+        }
+      ],
+      "name": "getRoundData",
+      "outputs": [
+        {
+          "internalType": "uint80",
+          "name": "",
+          "type": "uint80"
+        },
+        {
+          "internalType": "int256",
+          "name": "",
+          "type": "int256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint80",
+          "name": "",
+          "type": "uint80"
+        }
+      ],
+      "stateMutability": "pure",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "name": "getTimestamp",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "pure",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "latestAnswer",
+      "outputs": [
+        {
+          "internalType": "int256",
+          "name": "",
+          "type": "int256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "latestRound",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "pure",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "latestRoundData",
+      "outputs": [
+        {
+          "internalType": "uint80",
+          "name": "_roundId",
+          "type": "uint80"
+        },
+        {
+          "internalType": "int256",
+          "name": "_answer",
+          "type": "int256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "_startedAt",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "_updatedAt",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint80",
+          "name": "_answeredInRound",
+          "type": "uint80"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "latestTimestamp",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "maxDeviation",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "version",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "pure",
+      "type": "function"
+    }
+  ],
+  "transactionHash": "0x528726244af5854016303c493a7491d8ea206862ee9ee279f3a936db7fcb6c69",
+  "receipt": {
+    "to": null,
+    "from": "0x26D4333E2E5572A5609ddEDd65748F8F237042D9",
+    "contractAddress": "0x0101d4D60cC8079EA35E32f3946767b02589CD0D",
+    "transactionIndex": 38,
+    "gasUsed": "719392",
+    "logsBloom": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "blockHash": "0xed8746b39bac7a8f2c59c8e6db46a7e8e2d1422f0cbde9677e3d098ab6e78e61",
+    "transactionHash": "0x528726244af5854016303c493a7491d8ea206862ee9ee279f3a936db7fcb6c69",
+    "logs": [],
+    "blockNumber": 26587115,
+    "cumulativeGasUsed": "2466018",
+    "status": 1,
+    "byzantium": true
+  },
+  "args": [
+    "0xaCe0D4Da4c3C5aD2796e75021717953A897B0349",
+    "0x02ABfA574183F8E360104fE8BBDf76992F886E9E",
+    18,
+    250
+  ],
+  "numDeployments": 1,
+  "solcInputHash": "32f03648d32cbddd808acf31f3ee6706",
+  "metadata": "{\"compiler\":{\"version\":\"0.8.30+commit.73712a01\"},\"language\":\"Solidity\",\"output\":{\"abi\":[{\"inputs\":[{\"internalType\":\"contract AggregatorV2V3Interface\",\"name\":\"feedA_\",\"type\":\"address\"},{\"internalType\":\"contract AggregatorV2V3Interface\",\"name\":\"feedB_\",\"type\":\"address\"},{\"internalType\":\"uint8\",\"name\":\"decimals_\",\"type\":\"uint8\"},{\"internalType\":\"uint256\",\"name\":\"maxDeviation_\",\"type\":\"uint256\"}],\"stateMutability\":\"nonpayable\",\"type\":\"constructor\"},{\"inputs\":[],\"name\":\"HistoricalRoundsNotSupported\",\"type\":\"error\"},{\"inputs\":[],\"name\":\"InvalidPrice\",\"type\":\"error\"},{\"inputs\":[],\"name\":\"InvalidTimestamp\",\"type\":\"error\"},{\"inputs\":[],\"name\":\"MaxDeviationExceeded\",\"type\":\"error\"},{\"inputs\":[],\"name\":\"MaxDeviationTooHigh\",\"type\":\"error\"},{\"inputs\":[],\"name\":\"OutputDecimalsTooLow\",\"type\":\"error\"},{\"inputs\":[],\"name\":\"ZeroAddress\",\"type\":\"error\"},{\"anonymous\":false,\"inputs\":[{\"indexed\":true,\"internalType\":\"int256\",\"name\":\"current\",\"type\":\"int256\"},{\"indexed\":true,\"internalType\":\"uint256\",\"name\":\"roundId\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"updatedAt\",\"type\":\"uint256\"}],\"name\":\"AnswerUpdated\",\"type\":\"event\"},{\"anonymous\":false,\"inputs\":[{\"indexed\":true,\"internalType\":\"uint256\",\"name\":\"roundId\",\"type\":\"uint256\"},{\"indexed\":true,\"internalType\":\"address\",\"name\":\"startedBy\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"startedAt\",\"type\":\"uint256\"}],\"name\":\"NewRound\",\"type\":\"event\"},{\"inputs\":[],\"name\":\"decimals\",\"outputs\":[{\"internalType\":\"uint8\",\"name\":\"\",\"type\":\"uint8\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"description\",\"outputs\":[{\"internalType\":\"string\",\"name\":\"\",\"type\":\"string\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"feedA\",\"outputs\":[{\"internalType\":\"contract AggregatorV2V3Interface\",\"name\":\"\",\"type\":\"address\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"feedB\",\"outputs\":[{\"internalType\":\"contract AggregatorV2V3Interface\",\"name\":\"\",\"type\":\"address\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"name\":\"getAnswer\",\"outputs\":[{\"internalType\":\"int256\",\"name\":\"\",\"type\":\"int256\"}],\"stateMutability\":\"pure\",\"type\":\"function\"},{\"inputs\":[{\"internalType\":\"uint80\",\"name\":\"\",\"type\":\"uint80\"}],\"name\":\"getRoundData\",\"outputs\":[{\"internalType\":\"uint80\",\"name\":\"\",\"type\":\"uint80\"},{\"internalType\":\"int256\",\"name\":\"\",\"type\":\"int256\"},{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"},{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"},{\"internalType\":\"uint80\",\"name\":\"\",\"type\":\"uint80\"}],\"stateMutability\":\"pure\",\"type\":\"function\"},{\"inputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"name\":\"getTimestamp\",\"outputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"stateMutability\":\"pure\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"latestAnswer\",\"outputs\":[{\"internalType\":\"int256\",\"name\":\"\",\"type\":\"int256\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"latestRound\",\"outputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"stateMutability\":\"pure\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"latestRoundData\",\"outputs\":[{\"internalType\":\"uint80\",\"name\":\"_roundId\",\"type\":\"uint80\"},{\"internalType\":\"int256\",\"name\":\"_answer\",\"type\":\"int256\"},{\"internalType\":\"uint256\",\"name\":\"_startedAt\",\"type\":\"uint256\"},{\"internalType\":\"uint256\",\"name\":\"_updatedAt\",\"type\":\"uint256\"},{\"internalType\":\"uint80\",\"name\":\"_answeredInRound\",\"type\":\"uint80\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"latestTimestamp\",\"outputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"maxDeviation\",\"outputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"stateMutability\":\"view\",\"type\":\"function\"},{\"inputs\":[],\"name\":\"version\",\"outputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"stateMutability\":\"pure\",\"type\":\"function\"}],\"devdoc\":{\"kind\":\"dev\",\"methods\":{\"constructor\":{\"params\":{\"decimals_\":\"Decimal precision of the output feed (minimum 8).\",\"feedA_\":\"Reference feed.\",\"feedB_\":\"Second feed, same asset and unit as feedA_.\",\"maxDeviation_\":\"Maximum amount feedB can be below feedA, in bps of feedA (10000 = no bound).\"}},\"getAnswer(uint256)\":{\"details\":\"Not supported: round IDs are independent across two feeds and cannot be correlated.\"},\"getRoundData(uint80)\":{\"details\":\"Not supported: round IDs are independent across two feeds and cannot be correlated.\"},\"getTimestamp(uint256)\":{\"details\":\"Not supported: round IDs are independent across two feeds and cannot be correlated.\"},\"latestRoundData()\":{\"details\":\"roundId and answeredInRound are always 1, as in DerivedPriceFeedAdapter.      updatedAt is the minimum of both feeds' updatedAt to reflect the least-fresh source: a stale feed      is reported stale even when the other one is the lower answer.\"}},\"stateVariables\":{\"_scaleUp\":{\"details\":\"Each answer is scaled to d_out as answer * 10^d_out / 10^d_feed; kept as two factors per feed      so a feed with more decimals than the output is scaled down without a negative exponent.\"}},\"title\":\"MinPriceFeedAdapter\",\"version\":1},\"userdoc\":{\"kind\":\"user\",\"methods\":{\"feedA()\":{\"notice\":\"Reference source (e.g. the primary Chainlink feed).\"},\"feedB()\":{\"notice\":\"Second source (e.g. CurveStableSwapNGEmaFeedAdapter).\"},\"maxDeviation()\":{\"notice\":\"Maximum amount feedB can be below feedA, in bps of feedA.\"}},\"notice\":\"Lower of two feeds pricing the same asset in the same unit: min(feedA, feedB).         Reverts if feedB is below feedA by more than maxDeviation of feedA. When feedA is the lower feed,         the min() already returns it, so no bound applies.         E.g. cbBTC/WBTC = min(Chainlink cbBTC/WBTC, Curve EMA cbBTC/WBTC), so a market discount Chainlink         cannot see still lowers the price, but a Chainlink premium more than maxDeviation stops the feed.         With maxDeviation at 100% there is no bound.         Feeds may have different decimal precisions; output decimals are set at deployment.         Historical round queries are not supported.\",\"version\":1}},\"settings\":{\"compilationTarget\":{\"src/MinPriceFeedAdapter.sol\":\"MinPriceFeedAdapter\"},\"evmVersion\":\"cancun\",\"libraries\":{},\"metadata\":{\"bytecodeHash\":\"ipfs\",\"useLiteralContent\":true},\"optimizer\":{\"enabled\":true,\"runs\":200},\"remappings\":[]},\"sources\":{\"@chainlink/contracts/interfaces/feeds/AggregatorInterface.sol\":{\"content\":\"// SPDX-License-Identifier: MIT\\npragma solidity >=0.6.2 <0.9.0;\\n\\ninterface AggregatorInterface {\\n  function latestAnswer() external view returns (int256);\\n\\n  function latestTimestamp() external view returns (uint256);\\n\\n  function latestRound() external view returns (uint256);\\n\\n  function getAnswer(uint256 roundId) external view returns (int256);\\n\\n  function getTimestamp(uint256 roundId) external view returns (uint256);\\n\\n  event AnswerUpdated(int256 indexed current, uint256 indexed roundId, uint256 updatedAt);\\n\\n  event NewRound(uint256 indexed roundId, address indexed startedBy, uint256 startedAt);\\n}\\n\",\"keccak256\":\"0x7136ab15edbae4d2826e8fb39d299642d7a2b54273bdcdbb1aa244bdde5c4b51\",\"license\":\"MIT\"},\"@chainlink/contracts/interfaces/feeds/AggregatorV2V3Interface.sol\":{\"content\":\"// SPDX-License-Identifier: MIT\\npragma solidity >=0.6.2 <0.9.0;\\n\\nimport \\\"./AggregatorInterface.sol\\\";\\nimport \\\"./AggregatorV3Interface.sol\\\";\\n\\ninterface AggregatorV2V3Interface is AggregatorInterface, AggregatorV3Interface {}\\n\",\"keccak256\":\"0xa3d940acf4e60a90c8ee5ee98d872898d3c71146065b33b791811eda2edd82c3\",\"license\":\"MIT\"},\"@chainlink/contracts/interfaces/feeds/AggregatorV3Interface.sol\":{\"content\":\"// SPDX-License-Identifier: MIT\\npragma solidity >=0.6.2 <0.9.0;\\n\\ninterface AggregatorV3Interface {\\n  function decimals() external view returns (uint8);\\n  function description() external view returns (string memory);\\n  function version() external view returns (uint256);\\n  function getRoundData(uint80 _roundId) external view returns (\\n    uint80 roundId,\\n    int256 answer,\\n    uint256 startedAt,\\n    uint256 updatedAt,\\n    uint80 answeredInRound\\n  );\\n  function latestRoundData() external view returns (\\n    uint80 roundId,\\n    int256 answer,\\n    uint256 startedAt,\\n    uint256 updatedAt,\\n    uint80 answeredInRound\\n  );\\n}\\n\",\"keccak256\":\"0x0361fb94a95f5bba799ca6f389dac25745a4333f730360c2aac0af475bd5dbd7\",\"license\":\"MIT\"},\"src/MinPriceFeedAdapter.sol\":{\"content\":\"// SPDX-License-Identifier: MIT\\n\\npragma solidity 0.8.30;\\n\\nimport {\\n    AggregatorInterface,\\n    AggregatorV3Interface,\\n    AggregatorV2V3Interface\\n} from \\\"@chainlink/contracts/interfaces/feeds/AggregatorV2V3Interface.sol\\\";\\n\\n/// @title MinPriceFeedAdapter\\n/// @notice Lower of two feeds pricing the same asset in the same unit: min(feedA, feedB).\\n///         Reverts if feedB is below feedA by more than maxDeviation of feedA. When feedA is the lower feed,\\n///         the min() already returns it, so no bound applies.\\n///         E.g. cbBTC/WBTC = min(Chainlink cbBTC/WBTC, Curve EMA cbBTC/WBTC), so a market discount Chainlink\\n///         cannot see still lowers the price, but a Chainlink premium more than maxDeviation stops the feed.\\n///         With maxDeviation at 100% there is no bound.\\n///         Feeds may have different decimal precisions; output decimals are set at deployment.\\n///         Historical round queries are not supported.\\ncontract MinPriceFeedAdapter is AggregatorV2V3Interface {\\n    error ZeroAddress();\\n    error InvalidPrice();\\n    error OutputDecimalsTooLow();\\n    error MaxDeviationTooHigh();\\n    error MaxDeviationExceeded();\\n    error HistoricalRoundsNotSupported();\\n    error InvalidTimestamp();\\n\\n    uint256 private constant MAX_BPS = 10_000;\\n\\n    /// @notice Reference source (e.g. the primary Chainlink feed).\\n    AggregatorV2V3Interface public immutable feedA;\\n\\n    /// @notice Second source (e.g. CurveStableSwapNGEmaFeedAdapter).\\n    AggregatorV2V3Interface public immutable feedB;\\n\\n    /// @notice Maximum amount feedB can be below feedA, in bps of feedA.\\n    uint256 public immutable maxDeviation;\\n\\n    uint8 private immutable _decimals;\\n\\n    /// @dev Each answer is scaled to d_out as answer * 10^d_out / 10^d_feed; kept as two factors per feed\\n    ///      so a feed with more decimals than the output is scaled down without a negative exponent.\\n    int256 private immutable _scaleUp;\\n    int256 private immutable _scaleDownA;\\n    int256 private immutable _scaleDownB;\\n\\n    /// @param feedA_        Reference feed.\\n    /// @param feedB_        Second feed, same asset and unit as feedA_.\\n    /// @param decimals_     Decimal precision of the output feed (minimum 8).\\n    /// @param maxDeviation_ Maximum amount feedB can be below feedA, in bps of feedA (10000 = no bound).\\n    constructor(\\n        AggregatorV2V3Interface feedA_,\\n        AggregatorV2V3Interface feedB_,\\n        uint8 decimals_,\\n        uint256 maxDeviation_\\n    ) {\\n        if (address(feedA_) == address(0) || address(feedB_) == address(0)) revert ZeroAddress();\\n        if (decimals_ < 8) revert OutputDecimalsTooLow();\\n        if (maxDeviation_ > MAX_BPS) revert MaxDeviationTooHigh();\\n        feedA = feedA_;\\n        feedB = feedB_;\\n        maxDeviation = maxDeviation_;\\n        _decimals = decimals_;\\n        _scaleUp = int256(10 ** uint256(decimals_));\\n        _scaleDownA = int256(10 ** uint256(feedA_.decimals()));\\n        _scaleDownB = int256(10 ** uint256(feedB_.decimals()));\\n    }\\n\\n    /// @inheritdoc AggregatorV3Interface\\n    function decimals() external view returns (uint8) {\\n        return _decimals;\\n    }\\n\\n    /// @inheritdoc AggregatorV3Interface\\n    function description() external view returns (string memory) {\\n        return string.concat(\\\"min(\\\", feedA.description(), \\\", \\\", feedB.description(), \\\")\\\");\\n    }\\n\\n    /// @inheritdoc AggregatorV3Interface\\n    function version() external pure returns (uint256) {\\n        return 1;\\n    }\\n\\n    /// @inheritdoc AggregatorV3Interface\\n    /// @dev roundId and answeredInRound are always 1, as in DerivedPriceFeedAdapter.\\n    ///      updatedAt is the minimum of both feeds' updatedAt to reflect the least-fresh source: a stale feed\\n    ///      is reported stale even when the other one is the lower answer.\\n    function latestRoundData()\\n        external\\n        view\\n        returns (uint80 _roundId, int256 _answer, uint256 _startedAt, uint256 _updatedAt, uint80 _answeredInRound)\\n    {\\n        (, int256 _priceA,, uint256 _updatedAtA,) = feedA.latestRoundData();\\n        (, int256 _priceB,, uint256 _updatedAtB,) = feedB.latestRoundData();\\n        _updatedAt = _minUpdatedAt(_updatedAtA, _updatedAtB);\\n        return (1, _lower(_priceA, _priceB), _updatedAt, _updatedAt, 1);\\n    }\\n\\n    /// @inheritdoc AggregatorV3Interface\\n    /// @dev Not supported: round IDs are independent across two feeds and cannot be correlated.\\n    function getRoundData(uint80) external pure returns (uint80, int256, uint256, uint256, uint80) {\\n        revert HistoricalRoundsNotSupported();\\n    }\\n\\n    /// @inheritdoc AggregatorInterface\\n    function latestAnswer() external view returns (int256) {\\n        (, int256 _priceA,,,) = feedA.latestRoundData();\\n        (, int256 _priceB,,,) = feedB.latestRoundData();\\n        return _lower(_priceA, _priceB);\\n    }\\n\\n    /// @inheritdoc AggregatorInterface\\n    function latestTimestamp() external view returns (uint256) {\\n        (,,, uint256 _updatedAtA,) = feedA.latestRoundData();\\n        (,,, uint256 _updatedAtB,) = feedB.latestRoundData();\\n        return _minUpdatedAt(_updatedAtA, _updatedAtB);\\n    }\\n\\n    /// @inheritdoc AggregatorInterface\\n    function latestRound() external pure returns (uint256) {\\n        return 1;\\n    }\\n\\n    /// @inheritdoc AggregatorInterface\\n    /// @dev Not supported: round IDs are independent across two feeds and cannot be correlated.\\n    function getAnswer(uint256) external pure returns (int256) {\\n        revert HistoricalRoundsNotSupported();\\n    }\\n\\n    /// @inheritdoc AggregatorInterface\\n    /// @dev Not supported: round IDs are independent across two feeds and cannot be correlated.\\n    function getTimestamp(uint256) external pure returns (uint256) {\\n        revert HistoricalRoundsNotSupported();\\n    }\\n\\n    /// @dev Reverts on a non-positive source rather than returning the other: a broken source must not be\\n    ///      silently dropped from the min(). Reverts if feedB is below feedA by more than maxDeviation.\\n    function _lower(int256 priceA_, int256 priceB_) private view returns (int256) {\\n        if (priceA_ <= 0 || priceB_ <= 0) revert InvalidPrice();\\n        int256 _a = (priceA_ * _scaleUp) / _scaleDownA;\\n        int256 _b = (priceB_ * _scaleUp) / _scaleDownB;\\n        if (_a <= 0 || _b <= 0) revert InvalidPrice();\\n        if (_a <= _b) return _a;\\n        if ((_a - _b) * int256(MAX_BPS) > _a * int256(maxDeviation)) revert MaxDeviationExceeded();\\n        return _b;\\n    }\\n\\n    /// @dev Checks each source before the min(): a valid timestamp must not hide a zero or future one.\\n    function _minUpdatedAt(uint256 updatedAtA_, uint256 updatedAtB_) private view returns (uint256) {\\n        if (updatedAtA_ == 0 || updatedAtA_ > block.timestamp || updatedAtB_ == 0 || updatedAtB_ > block.timestamp) {\\n            revert InvalidTimestamp();\\n        }\\n        return updatedAtA_ < updatedAtB_ ? updatedAtA_ : updatedAtB_;\\n    }\\n}\\n\",\"keccak256\":\"0x1811d172b5cc5b43f53287adbc1c2ff2482a381c7dc92b3324be2e5bb91e1e64\",\"license\":\"MIT\"}},\"version\":1}",
+  "bytecode": "0x610160604052348015610010575f5ffd5b50604051610fb7380380610fb783398101604081905261002f91610203565b6001600160a01b038416158061004c57506001600160a01b038316155b1561006a5760405163d92e233d60e01b815260040160405180910390fd5b60088260ff16101561008f57604051631dee115160e31b815260040160405180910390fd5b6127108111156100b25760405163cbc5e8e960e01b815260040160405180910390fd5b6001600160a01b03808516608052831660a05260c081905260ff821660e08190526100de90600a610344565b6101008181525050836001600160a01b031663313ce5676040518163ffffffff1660e01b8152600401602060405180830381865afa158015610122573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906101469190610356565b6101549060ff16600a610344565b6101208181525050826001600160a01b031663313ce5676040518163ffffffff1660e01b8152600401602060405180830381865afa158015610198573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906101bc9190610356565b6101ca9060ff16600a610344565b610140525061036f92505050565b80516001600160a01b03811681146101ee575f5ffd5b919050565b805160ff811681146101ee575f5ffd5b5f5f5f5f60808587031215610216575f5ffd5b61021f856101d8565b935061022d602086016101d8565b925061023b604086016101f3565b6060959095015193969295505050565b634e487b7160e01b5f52601160045260245ffd5b6001815b600184111561029a5780850481111561027e5761027e61024b565b600184161561028c57908102905b60019390931c928002610263565b935093915050565b5f826102b05750600161033e565b816102bc57505f61033e565b81600181146102d257600281146102dc576102f8565b600191505061033e565b60ff8411156102ed576102ed61024b565b50506001821b61033e565b5060208310610133831016604e8410600b841016171561031b575081810a61033e565b6103275f19848461025f565b805f190482111561033a5761033a61024b565b0290505b92915050565b5f61034f83836102a2565b9392505050565b5f60208284031215610366575f5ffd5b61034f826101f3565b60805160a05160c05160e051610100516101205161014051610bb26104055f395f61079a01525f61074201525f818161076601526107be01525f61011001525f818160d4015261082f01525f8181610207015281816102bc015281816103d701528181610507015261065f01525f81816101c801528181610235015281816103550152818161048001526105d60152610bb25ff3fe608060405234801561000f575f5ffd5b50600436106100cb575f3560e01c80638205bf6a11610088578063b633620c11610063578063b633620c146101b0578063bc3b7dc4146101c3578063c4ee612814610202578063feaf968c14610229575f5ffd5b80638205bf6a1461015e5780639a6fc8f514610166578063b5ab58dc146101b0575f5ffd5b80632a1bab73146100cf578063313ce5671461010957806350d25bcd1461013a57806354fd4d5014610142578063668a0f02146101425780637284e41614610149575b5f5ffd5b6100f67f000000000000000000000000000000000000000000000000000000000000000081565b6040519081526020015b60405180910390f35b60405160ff7f0000000000000000000000000000000000000000000000000000000000000000168152602001610100565b6100f6610231565b60016100f6565b610151610351565b60405161010091906108e8565b6100f661047c565b610179610174366004610937565b610595565b6040805169ffffffffffffffffffff968716815260208101959095528401929092526060830152909116608082015260a001610100565b6100f66101be366004610952565b6105b3565b6101ea7f000000000000000000000000000000000000000000000000000000000000000081565b6040516001600160a01b039091168152602001610100565b6101ea7f000000000000000000000000000000000000000000000000000000000000000081565b6101796105cd565b5f5f7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b031663feaf968c6040518163ffffffff1660e01b815260040160a060405180830381865afa15801561028f573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906102b39190610969565b5050509150505f7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b031663feaf968c6040518163ffffffff1660e01b815260040160a060405180830381865afa158015610316573d5f5f3e3d5ffd5b505050506040513d601f19601f8201168201806040525081019061033a9190610969565b50505091505061034a8282610712565b9250505090565b60607f00000000000000000000000000000000000000000000000000000000000000006001600160a01b0316637284e4166040518163ffffffff1660e01b81526004015f60405180830381865afa1580156103ae573d5f5f3e3d5ffd5b505050506040513d5f823e601f3d908101601f191682016040526103d591908101906109d1565b7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b0316637284e4166040518163ffffffff1660e01b81526004015f60405180830381865afa158015610430573d5f5f3e3d5ffd5b505050506040513d5f823e601f3d908101601f1916820160405261045791908101906109d1565b604051602001610468929190610a9b565b604051602081830303815290604052905090565b5f5f7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b031663feaf968c6040518163ffffffff1660e01b815260040160a060405180830381865afa1580156104da573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906104fe9190610969565b5093505050505f7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b031663feaf968c6040518163ffffffff1660e01b815260040160a060405180830381865afa158015610561573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906105859190610969565b50935050505061034a8282610894565b5f5f5f5f5f6040516315e2f73160e11b815260040160405180910390fd5b5f6040516315e2f73160e11b815260040160405180910390fd5b5f5f5f5f5f5f5f7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b031663feaf968c6040518163ffffffff1660e01b815260040160a060405180830381865afa158015610630573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906106549190610969565b509350509250505f5f7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b031663feaf968c6040518163ffffffff1660e01b815260040160a060405180830381865afa1580156106b9573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906106dd9190610969565b509350509250506106ee8382610894565b955060016106fc8584610712565b909a909950959750879650600195945050505050565b5f5f8313158061072257505f8213155b1561073f5760405162bfc92160e01b815260040160405180910390fd5b5f7f000000000000000000000000000000000000000000000000000000000000000061078b7f000000000000000000000000000000000000000000000000000000000000000086610aef565b6107959190610b1e565b90505f7f00000000000000000000000000000000000000000000000000000000000000006107e37f000000000000000000000000000000000000000000000000000000000000000086610aef565b6107ed9190610b1e565b90505f821315806107fe57505f8113155b1561081b5760405162bfc92160e01b815260040160405180910390fd5b80821361082a5750905061088e565b6108547f000000000000000000000000000000000000000000000000000000000000000083610aef565b6127106108618385610b56565b61086b9190610aef565b131561088a57604051633e85b74360e11b815260040160405180910390fd5b9150505b92915050565b5f8215806108a157504283115b806108aa575081155b806108b457504282115b156108d25760405163b7d0949760e01b815260040160405180910390fd5b8183106108df57816108e1565b825b9392505050565b602081525f82518060208401528060208501604085015e5f604082850101526040601f19601f83011684010191505092915050565b69ffffffffffffffffffff81168114610934575f5ffd5b50565b5f60208284031215610947575f5ffd5b81356108e18161091d565b5f60208284031215610962575f5ffd5b5035919050565b5f5f5f5f5f60a0868803121561097d575f5ffd5b85516109888161091d565b60208701516040880151606089015160808a0151939850919650945092506109af8161091d565b809150509295509295909350565b634e487b7160e01b5f52604160045260245ffd5b5f602082840312156109e1575f5ffd5b815167ffffffffffffffff8111156109f7575f5ffd5b8201601f81018413610a07575f5ffd5b805167ffffffffffffffff811115610a2157610a216109bd565b604051601f8201601f19908116603f0116810167ffffffffffffffff81118282101715610a5057610a506109bd565b604052818152828201602001861015610a67575f5ffd5b8160208401602083015e5f91810160200191909152949350505050565b5f81518060208401855e5f93019283525090919050565b630dad2dc560e31b81525f610ab36004830185610a84565b61016160f51b8152610ac86002820185610a84565b602960f81b815260010195945050505050565b634e487b7160e01b5f52601160045260245ffd5b8082025f8212600160ff1b84141615610b0a57610b0a610adb565b818105831482151761088e5761088e610adb565b5f82610b3857634e487b7160e01b5f52601260045260245ffd5b600160ff1b82145f1984141615610b5157610b51610adb565b500590565b8181035f831280158383131683831282161715610b7557610b75610adb565b509291505056fea2646970667358221220b520c7868030ec30a93c95e2c6b291ed7bfa25e7317e93ba83cad4c1f80a1f0064736f6c634300081e0033",
+  "deployedBytecode": "0x608060405234801561000f575f5ffd5b50600436106100cb575f3560e01c80638205bf6a11610088578063b633620c11610063578063b633620c146101b0578063bc3b7dc4146101c3578063c4ee612814610202578063feaf968c14610229575f5ffd5b80638205bf6a1461015e5780639a6fc8f514610166578063b5ab58dc146101b0575f5ffd5b80632a1bab73146100cf578063313ce5671461010957806350d25bcd1461013a57806354fd4d5014610142578063668a0f02146101425780637284e41614610149575b5f5ffd5b6100f67f000000000000000000000000000000000000000000000000000000000000000081565b6040519081526020015b60405180910390f35b60405160ff7f0000000000000000000000000000000000000000000000000000000000000000168152602001610100565b6100f6610231565b60016100f6565b610151610351565b60405161010091906108e8565b6100f661047c565b610179610174366004610937565b610595565b6040805169ffffffffffffffffffff968716815260208101959095528401929092526060830152909116608082015260a001610100565b6100f66101be366004610952565b6105b3565b6101ea7f000000000000000000000000000000000000000000000000000000000000000081565b6040516001600160a01b039091168152602001610100565b6101ea7f000000000000000000000000000000000000000000000000000000000000000081565b6101796105cd565b5f5f7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b031663feaf968c6040518163ffffffff1660e01b815260040160a060405180830381865afa15801561028f573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906102b39190610969565b5050509150505f7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b031663feaf968c6040518163ffffffff1660e01b815260040160a060405180830381865afa158015610316573d5f5f3e3d5ffd5b505050506040513d601f19601f8201168201806040525081019061033a9190610969565b50505091505061034a8282610712565b9250505090565b60607f00000000000000000000000000000000000000000000000000000000000000006001600160a01b0316637284e4166040518163ffffffff1660e01b81526004015f60405180830381865afa1580156103ae573d5f5f3e3d5ffd5b505050506040513d5f823e601f3d908101601f191682016040526103d591908101906109d1565b7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b0316637284e4166040518163ffffffff1660e01b81526004015f60405180830381865afa158015610430573d5f5f3e3d5ffd5b505050506040513d5f823e601f3d908101601f1916820160405261045791908101906109d1565b604051602001610468929190610a9b565b604051602081830303815290604052905090565b5f5f7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b031663feaf968c6040518163ffffffff1660e01b815260040160a060405180830381865afa1580156104da573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906104fe9190610969565b5093505050505f7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b031663feaf968c6040518163ffffffff1660e01b815260040160a060405180830381865afa158015610561573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906105859190610969565b50935050505061034a8282610894565b5f5f5f5f5f6040516315e2f73160e11b815260040160405180910390fd5b5f6040516315e2f73160e11b815260040160405180910390fd5b5f5f5f5f5f5f5f7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b031663feaf968c6040518163ffffffff1660e01b815260040160a060405180830381865afa158015610630573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906106549190610969565b509350509250505f5f7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b031663feaf968c6040518163ffffffff1660e01b815260040160a060405180830381865afa1580156106b9573d5f5f3e3d5ffd5b505050506040513d601f19601f820116820180604052508101906106dd9190610969565b509350509250506106ee8382610894565b955060016106fc8584610712565b909a909950959750879650600195945050505050565b5f5f8313158061072257505f8213155b1561073f5760405162bfc92160e01b815260040160405180910390fd5b5f7f000000000000000000000000000000000000000000000000000000000000000061078b7f000000000000000000000000000000000000000000000000000000000000000086610aef565b6107959190610b1e565b90505f7f00000000000000000000000000000000000000000000000000000000000000006107e37f000000000000000000000000000000000000000000000000000000000000000086610aef565b6107ed9190610b1e565b90505f821315806107fe57505f8113155b1561081b5760405162bfc92160e01b815260040160405180910390fd5b80821361082a5750905061088e565b6108547f000000000000000000000000000000000000000000000000000000000000000083610aef565b6127106108618385610b56565b61086b9190610aef565b131561088a57604051633e85b74360e11b815260040160405180910390fd5b9150505b92915050565b5f8215806108a157504283115b806108aa575081155b806108b457504282115b156108d25760405163b7d0949760e01b815260040160405180910390fd5b8183106108df57816108e1565b825b9392505050565b602081525f82518060208401528060208501604085015e5f604082850101526040601f19601f83011684010191505092915050565b69ffffffffffffffffffff81168114610934575f5ffd5b50565b5f60208284031215610947575f5ffd5b81356108e18161091d565b5f60208284031215610962575f5ffd5b5035919050565b5f5f5f5f5f60a0868803121561097d575f5ffd5b85516109888161091d565b60208701516040880151606089015160808a0151939850919650945092506109af8161091d565b809150509295509295909350565b634e487b7160e01b5f52604160045260245ffd5b5f602082840312156109e1575f5ffd5b815167ffffffffffffffff8111156109f7575f5ffd5b8201601f81018413610a07575f5ffd5b805167ffffffffffffffff811115610a2157610a216109bd565b604051601f8201601f19908116603f0116810167ffffffffffffffff81118282101715610a5057610a506109bd565b604052818152828201602001861015610a67575f5ffd5b8160208401602083015e5f91810160200191909152949350505050565b5f81518060208401855e5f93019283525090919050565b630dad2dc560e31b81525f610ab36004830185610a84565b61016160f51b8152610ac86002820185610a84565b602960f81b815260010195945050505050565b634e487b7160e01b5f52601160045260245ffd5b8082025f8212600160ff1b84141615610b0a57610b0a610adb565b818105831482151761088e5761088e610adb565b5f82610b3857634e487b7160e01b5f52601260045260245ffd5b600160ff1b82145f1984141615610b5157610b51610adb565b500590565b8181035f831280158383131683831282161715610b7557610b75610adb565b509291505056fea2646970667358221220b520c7868030ec30a93c95e2c6b291ed7bfa25e7317e93ba83cad4c1f80a1f0064736f6c634300081e0033",
+  "devdoc": {
+    "kind": "dev",
+    "methods": {
+      "constructor": {
+        "params": {
+          "decimals_": "Decimal precision of the output feed (minimum 8).",
+          "feedA_": "Reference feed.",
+          "feedB_": "Second feed, same asset and unit as feedA_.",
+          "maxDeviation_": "Maximum amount feedB can be below feedA, in bps of feedA (10000 = no bound)."
+        }
+      },
+      "getAnswer(uint256)": {
+        "details": "Not supported: round IDs are independent across two feeds and cannot be correlated."
+      },
+      "getRoundData(uint80)": {
+        "details": "Not supported: round IDs are independent across two feeds and cannot be correlated."
+      },
+      "getTimestamp(uint256)": {
+        "details": "Not supported: round IDs are independent across two feeds and cannot be correlated."
+      },
+      "latestRoundData()": {
+        "details": "roundId and answeredInRound are always 1, as in DerivedPriceFeedAdapter.      updatedAt is the minimum of both feeds' updatedAt to reflect the least-fresh source: a stale feed      is reported stale even when the other one is the lower answer."
+      }
+    },
+    "stateVariables": {
+      "_scaleUp": {
+        "details": "Each answer is scaled to d_out as answer * 10^d_out / 10^d_feed; kept as two factors per feed      so a feed with more decimals than the output is scaled down without a negative exponent."
+      }
+    },
+    "title": "MinPriceFeedAdapter",
+    "version": 1
+  },
+  "userdoc": {
+    "kind": "user",
+    "methods": {
+      "feedA()": {
+        "notice": "Reference source (e.g. the primary Chainlink feed)."
+      },
+      "feedB()": {
+        "notice": "Second source (e.g. CurveStableSwapNGEmaFeedAdapter)."
+      },
+      "maxDeviation()": {
+        "notice": "Maximum amount feedB can be below feedA, in bps of feedA."
+      }
+    },
+    "notice": "Lower of two feeds pricing the same asset in the same unit: min(feedA, feedB).         Reverts if feedB is below feedA by more than maxDeviation of feedA. When feedA is the lower feed,         the min() already returns it, so no bound applies.         E.g. cbBTC/WBTC = min(Chainlink cbBTC/WBTC, Curve EMA cbBTC/WBTC), so a market discount Chainlink         cannot see still lowers the price, but a Chainlink premium more than maxDeviation stops the feed.         With maxDeviation at 100% there is no bound.         Feeds may have different decimal precisions; output decimals are set at deployment.         Historical round queries are not supported.",
+    "version": 1
+  },
+  "storageLayout": {
+    "storage": [],
+    "types": null
+  }
+}
