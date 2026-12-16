@@ -13,7 +13,7 @@ const {VetBTC, SVetBTC} = ContractAliases
  * - asset_:   vetBTC token address
  * - name_:    "Staked Vetro BTC"
  * - symbol_:  "svetBTC"
- * - owner_:   GOVERNOR (multisig) or deployer on local networks
+ * - owner_:   GOVERNOR (AccessManager) or deployer on local networks
  */
 const func: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
   const {deployments, getNamedAccounts} = hre

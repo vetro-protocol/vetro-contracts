@@ -25,11 +25,10 @@ const func: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
     return
   }
 
-  const {deployments, getNamedAccounts} = hre
-  const {read, execute, catchUnknownSigner, get} = deployments
-  const {deployer} = await getNamedAccounts()
+  const {read, execute, catchUnknownSigner, get} = hre.deployments
 
-  const admin = ['hardhat', 'localhost'].includes(hre.network.name) ? deployer : Address.GOVERNOR || deployer
+  // owner() is the DEFAULT_ADMIN_ROLE holder (AccessControlDefaultAdminRules)
+  const admin: string = await read(VetBTCTreasury, 'owner')
 
   const {address: wbtcOracleAddress} = await get(FixedPriceFeedAdapter)
   const {address: cbBtcOracleAddress} = await get(DerivedPriceFeedAdapter)

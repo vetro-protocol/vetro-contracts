@@ -6,6 +6,7 @@ import SafeApiKit from '@safe-global/api-kit'
 import Safe from '@safe-global/protocol-kit'
 import {MetaTransactionData, OperationType} from '@safe-global/types-kit'
 import Address from './address'
+import {isAccessManager, routeThroughAccessManager} from './access-manager'
 import {impersonateAccount, setBalance} from '@nomicfoundation/hardhat-network-helpers'
 import {parseEther} from 'ethers/lib/utils'
 
@@ -32,6 +33,10 @@ const {log} = console
 
 // Set by this process's first save, so later saves in the same run append to the batch it started
 let batchStarted = false
+
+// The owner calls of this run: those its batch executes, and those that only run after the AccessManager's delay
+let instantCalls = 0
+let delayedCalls = 0
 
 // An empty file holds no txs (e.g. left by an older version of this helper), so only a non-empty one counts
 const hasBatchFile = () => fs.existsSync(MULTI_SIG_TXS_FILE) && fs.statSync(MULTI_SIG_TXS_FILE).size > 0
@@ -64,9 +69,6 @@ const assertNoStaleBatch = () => {
   }
 }
 
-/** The Safe txs this run has queued so far: a leftover batch file is not this run's and fails on the next save. */
-export const queuedMultiSigTxs = (): MetaTransactionData[] => (batchStarted && hasBatchFile() ? readBatch().txs : [])
-
 /**
  * Impersonate an account for local testing
  * Sets a high ETH balance and returns the signer
@@ -79,14 +81,18 @@ const impersonateAccountWithBalance = async (hre: HardhatRuntimeEnvironment, add
 
 /**
  * Parse `hardhat-deploy` transaction format to Safe transaction format
+ *
+ * The sender is the contract's owner: the Safe, or the AccessManager that the Safe acts through.
  */
 const prepareTx = ({from, to, data, value}: MultiSigTx): MetaTransactionData => {
   if (!to || !data) {
     throw Error('The `to` and `data` args can not be null')
   }
 
-  if (from !== Address.GNOSIS_SAFE_ADDRESS) {
-    throw Error(`Trying to propose a multi-sig transaction but sender ('${from}') isn't the safe address.`)
+  if (from !== Address.GNOSIS_SAFE_ADDRESS && !isAccessManager(from)) {
+    throw Error(
+      `Trying to propose a multi-sig transaction but sender ('${from}') is neither the safe nor the AccessManager.`
+    )
   }
 
   return {to, data, value: value || '0'}
@@ -97,11 +103,29 @@ const prepareTx = ({from, to, data, value}: MultiSigTx): MetaTransactionData => 
  *
  * Accumulates transactions in a temporary file for batching.
  * Prevents duplicate transactions from being stored.
+ *
+ * A call the AccessManager makes as owner is stored as the Safe's call to it: `execute`, or `schedule` if the Safe
+ * has to wait for that function. One that is already scheduled is left out, as scheduling it again would revert and
+ * take the whole batch with it.
  */
 export const saveForMultiSigBatchExecution = async (rawTx: MultiSigTx): Promise<void> => {
   // Validate first: a rejected tx must not start a batch or leave a file that blocks later runs
-  const tx = prepareTx(rawTx)
+  const call = prepareTx(rawTx)
+  const routed = isAccessManager(rawTx.from) ? await routeThroughAccessManager(call) : {tx: call, delay: 0}
   assertNoStaleBatch()
+  if ('scheduledFor' in routed || routed.delay > 0) delayedCalls++
+  else instantCalls++
+
+  const callName = `${call.to} ${call.data.slice(0, 10)}`
+  if ('scheduledFor' in routed) {
+    const readyAt = new Date(routed.scheduledFor * 1000).toISOString()
+    log(
+      chalk.yellow(`${callName} is already scheduled, not queued. From ${readyAt}, run \`hardhat execute-scheduled\`.`)
+    )
+    return
+  }
+
+  const {tx, delay} = routed
   batchStarted = true
 
   const current = hasBatchFile() ? readBatch().txs : []
@@ -118,6 +142,15 @@ export const saveForMultiSigBatchExecution = async (rawTx: MultiSigTx): Promise<
   writeBatch([...current, tx], false)
 
   log(chalk.blue(`Multi-sig transaction saved in '${MULTI_SIG_TXS_FILE}'.`))
+  if (delay > 0) {
+    log(
+      chalk.yellow(
+        `${callName} is only scheduled by this batch. ${
+          delay / 3600
+        }h after it executes, run \`hardhat execute-scheduled\`.`
+      )
+    )
+  }
 }
 
 /**
@@ -131,7 +164,7 @@ export const saveForMultiSigBatchExecution = async (rawTx: MultiSigTx): Promise<
  * - Requires manual confirmation in Safe UI
  * - Requires DEPLOYER_PRIVATE_KEY env variable
  */
-const proposeSafeTransaction = async (hre: HardhatRuntimeEnvironment, txs: MetaTransactionData[]) => {
+export const proposeSafeTransaction = async (hre: HardhatRuntimeEnvironment, txs: MetaTransactionData[]) => {
   const chainId = BigInt(await hre.getChainId())
   const safeAddress = Address.GNOSIS_SAFE_ADDRESS
 
@@ -203,6 +236,11 @@ export const executeBatchUsingMultisig = async (hre: HardhatRuntimeEnvironment):
   const {txs} = readBatch()
   writeBatch(txs, true)
 
+  if (delayedCalls > 0 && instantCalls > 0) {
+    log(chalk.red(`⚠ ${instantCalls} calls run with this batch, but ${delayedCalls} are only scheduled and run`))
+    log(chalk.red('  later. Check that none of the first depends on the others, e.g. on an upgrade.'))
+  }
+
   log(chalk.blue('Proposing multi-sig batch transaction...'))
   await proposeSafeTransaction(hre, txs)
 
@@ -235,23 +273,4 @@ export const proposeLeftoverBatch = async (hre: HardhatRuntimeEnvironment): Prom
   await proposeSafeTransaction(hre, txs)
   fs.unlinkSync(MULTI_SIG_TXS_FILE)
   return txs
-}
-
-/**
- * Execute a transaction immediately via multisig
- *
- * Used when a later deployment script depends on this transaction.
- * Saves the transaction to batch, executes all batched transactions,
- * then exits the process.
- *
- * @param hre - Hardhat runtime environment
- * @param rawTx - Transaction to execute
- */
-export const executeForcedTxUsingMultiSig = async (
-  hre: HardhatRuntimeEnvironment,
-  rawTx: MultiSigTx
-): Promise<void> => {
-  await saveForMultiSigBatchExecution(rawTx)
-  await executeBatchUsingMultisig(hre)
-  process.exit()
 }

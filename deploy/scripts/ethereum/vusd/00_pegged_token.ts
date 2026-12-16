@@ -14,7 +14,7 @@ const {PeggedToken} = ContractAliases
  * Constructor args:
  * - name_: "Vetro USD"
  * - symbol_: "VUSD"
- * - owner_: GOVERNOR (multisig) or deployer on local networks
+ * - owner_: GOVERNOR (AccessManager) or deployer on local networks
  *
  * After deployment, need to:
  * 1. Deploy Treasury

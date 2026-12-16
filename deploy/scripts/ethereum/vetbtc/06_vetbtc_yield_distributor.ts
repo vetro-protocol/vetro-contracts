@@ -11,7 +11,7 @@ const {VetBTC, SVetBTC, VetBTCYieldDistributor} = ContractAliases
  * Initialize args:
  * - asset_:  vetBTC token address (the token being distributed as yield)
  * - vault_:  svetBTC staking vault address (recipient of dripped yield)
- * - admin_:  GOVERNOR (multisig) or deployer on local networks
+ * - admin_:  GOVERNOR (AccessManager) or deployer on local networks
  */
 const func: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
   const {deployments, getNamedAccounts} = hre

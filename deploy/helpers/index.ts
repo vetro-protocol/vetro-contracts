@@ -2,7 +2,7 @@ import chalk from 'chalk'
 import {HardhatRuntimeEnvironment} from 'hardhat/types'
 import {Deployment} from 'hardhat-deploy/types'
 import Address from './address'
-import {executeForcedTxUsingMultiSig, saveForMultiSigBatchExecution} from './gnosis-safe'
+import {saveForMultiSigBatchExecution} from './gnosis-safe'
 import {getImplementation, getProxyAdmin} from './eip1967'
 import {assertUpgradeSafety} from './upgrade-safety'
 import {UpgradableContracts, ContractAliases} from '../config'
@@ -27,9 +27,6 @@ interface DeployUpgradableFunctionProps {
   contractConfig: ContractConfig
   initializeArgs: unknown[]
   methodName?: string
-  // If true, doesn't add upgrade tx to batch but requires multi sig to run it immediately
-  // It's needed when a later script must execute after this upgrade
-  force?: boolean
 }
 
 /**
@@ -55,7 +52,6 @@ interface DeployUpgradableFunctionProps {
  * @param contractConfig - Contract name and alias
  * @param initializeArgs - Arguments for the initialize function
  * @param methodName - Initialize method name (default: 'initialize')
- * @param force - If true, execute multisig tx immediately
  * @returns Deployed contract address and implementation address
  */
 export const deployUpgradable = async ({
@@ -63,7 +59,6 @@ export const deployUpgradable = async ({
   contractConfig,
   initializeArgs,
   methodName = 'initialize',
-  force,
 }: DeployUpgradableFunctionProps): Promise<{
   address: string
   implementationAddress?: string | undefined
@@ -187,18 +182,13 @@ export const deployUpgradable = async ({
     const multiSigTx = await catchUnknownSigner(executeFn, {log: true})
 
     if (multiSigTx) {
-      if (force) {
-        await executeForcedTxUsingMultiSig(hre, multiSigTx)
-        log(chalk.green(`  ✓ Upgraded ${alias} via multisig → ${newImplAddress}`))
-      } else {
-        await saveForMultiSigBatchExecution(multiSigTx)
-        log(
-          chalk.yellow(
-            `  ⧗ ${alias} upgrade QUEUED for the Safe batch — owner ${proxyAdminOwner} can't sign here. ` +
-              `Confirm & execute the batch in the Safe to apply the upgrade on-chain, then re-run the deploy.`
-          )
+      await saveForMultiSigBatchExecution(multiSigTx)
+      log(
+        chalk.yellow(
+          `  ⧗ ${alias} upgrade is NOT applied yet: owner ${proxyAdminOwner} can't sign here, so it goes through ` +
+            `the Safe (see above). Re-run the deploy once it has been executed on-chain.`
         )
-      }
+      )
     } else {
       log(chalk.green(`  ✓ Upgraded ${alias} → ${newImplAddress}`))
     }
@@ -237,8 +227,6 @@ interface UpdateParamProps {
   // Custom comparison function for complex cases
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   isCurrentValueUpdated?: (currentValue: any, newValue: any) => boolean
-  // If true, execute multisig tx immediately
-  force?: boolean
   // Optional: specify the governor/owner address for the contract
   // If not provided, will try to read from contract's owner() or governor()
   governorOverride?: string
@@ -265,7 +253,6 @@ export const updateParamIfNeeded = async (
     writeMethod,
     writeArgs,
     isCurrentValueUpdated = defaultIsCurrentValueUpdated,
-    force,
     governorOverride,
   }: UpdateParamProps
 ): Promise<void> => {
@@ -319,11 +306,7 @@ export const updateParamIfNeeded = async (
       })
 
       if (multiSigTx) {
-        if (force) {
-          await executeForcedTxUsingMultiSig(hre, multiSigTx)
-        } else {
-          await saveForMultiSigBatchExecution(multiSigTx)
-        }
+        await saveForMultiSigBatchExecution(multiSigTx)
       }
     }
   } catch (e) {
@@ -401,44 +384,6 @@ export const grantRoleIfNeeded = async (
 
     const multiSigTx = await catchUnknownSigner(
       execute(contractAlias, {from: admin, log: true}, 'grantRole', role, account),
-      {log: true}
-    )
-
-    if (multiSigTx) {
-      await saveForMultiSigBatchExecution(multiSigTx)
-    }
-  }
-}
-
-/**
- * Revoke a role on an AccessControl contract
- *
- * @param hre - Hardhat runtime environment
- * @param contractAlias - Contract deployment alias
- * @param role - Role bytes32 hash
- * @param account - Address to revoke role from
- */
-export const revokeRoleIfNeeded = async (
-  hre: HardhatRuntimeEnvironment,
-  contractAlias: string,
-  role: string,
-  account: string
-): Promise<void> => {
-  const {deployments} = hre
-  const {read, execute, catchUnknownSigner} = deployments
-
-  const hasRole = await read(contractAlias, 'hasRole', role, account)
-
-  if (hasRole) {
-    let admin: string
-    try {
-      admin = await read(contractAlias, 'owner')
-    } catch {
-      admin = GOVERNOR
-    }
-
-    const multiSigTx = await catchUnknownSigner(
-      execute(contractAlias, {from: admin, log: true}, 'revokeRole', role, account),
       {log: true}
     )
 
