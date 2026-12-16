@@ -33,7 +33,7 @@ For upgradeable contracts, we use OpenZeppelin v5's TransparentUpgradeableProxy:
 **Key Points:**
 - OZ v5 proxy auto-creates a ProxyAdmin in its constructor
 - Each upgradeable contract has its own ProxyAdmin (OZ v5 design)
-- ProxyAdmin is owned by GOVERNOR (multisig on mainnet, deployer locally)
+- ProxyAdmin is owned by GOVERNOR (AccessManager on mainnet, deployer locally)
 - Upgrades are performed via `ProxyAdmin.upgradeAndCall(proxy, newImpl, data)`
 
 ---
@@ -217,7 +217,9 @@ External contract addresses (e.g., USDC, oracles) are defined in `deploy/config.
 ```typescript
 export const NetworkAddresses = {
   1: {  // Ethereum Mainnet
-    GOVERNOR: '0x...',  // Gnosis Safe multisig
+    GOVERNOR: '0x...',             // Owner of new contracts: the AccessManager
+    ACCESS_MANAGER: '0x...',
+    GNOSIS_SAFE_ADDRESS: '0x...',  // Signs every owner call
     USDC_ADDRESS: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
     // ...
   },
@@ -231,7 +233,7 @@ export const NetworkAddresses = {
 ### How Upgrades Work
 
 1. Deploy new implementation contract
-2. ProxyAdmin owner (GOVERNOR) calls `ProxyAdmin.upgradeAndCall(proxy, newImpl, data)`
+2. ProxyAdmin owner calls `ProxyAdmin.upgradeAndCall(proxy, newImpl, data)`
 3. Proxy now points to new implementation
 
 ### Upgrade Process
@@ -245,11 +247,32 @@ export const NetworkAddresses = {
 
 3. **If deployer is EOA** → upgrade executes immediately
 
-4. **If deployer is multisig** → generates batch file for multisig execution
+4. **If the owner is the Safe** → the calls are proposed to the Safe as one batch, and apply once it executes
+
+5. **If the owner is the AccessManager** → the same Safe batch, sent through the AccessManager. It only *schedules* the
+   calls that have a delay, such as upgrades. Once the delay has passed, execute them with a second Safe transaction:
+   ```bash
+   npx hardhat execute-scheduled --network ethereum             # list what is scheduled
+   npx hardhat execute-scheduled --network ethereum --tx 0x...  # propose the execution of one of the listed txs
+   ```
+   - Scheduled calls expire 7 days after they become ready. Re-run the deployment to schedule them again.
+   - Scheduling a newer version of a call does not cancel the older one. The Safe or a guardian has to cancel it.
+   - If one call of a tx was canceled, the task refuses the whole tx. Execute the others from the Safe by hand.
+   - Don't re-run the deployment before the Safe has executed the first batch: it would propose the same calls again.
+
+6. **Re-run the deployment** once the upgrade has executed, and only then commit `deployments/`: the files record the
+   new implementation as soon as the upgrade is queued or scheduled.
 
 ### Testing Upgrades on Fork
 
-Always test upgrades on a fork before mainnet:
+Always test upgrades on a fork before mainnet. The dry run below also executes the scheduled calls, without waiting
+for their delay, and needs an RPC that serves event logs of the last 30 days:
+
+```bash
+./scripts/test-upgrade-on-fork.sh ethereum
+```
+
+Or step by step:
 
 ```bash
 # Terminal 1
@@ -270,8 +293,10 @@ deploy/
 ├── helpers/
 │   ├── index.ts                 # Deployment helper functions
 │   ├── address.ts               # External contract addresses
+│   ├── access-manager.ts        # Sends owner calls through the AccessManager
 │   ├── gnosis-safe.ts           # Gnosis Safe helpers and multisig batch execution
 │   ├── sanctions-list.ts        # SanctionsList deployment helper
+│   ├── scheduled-operations.ts  # Reads what the Safe scheduled in the AccessManager
 │   ├── upgrade-safety.ts        # Storage layout checks for upgrades
 │   └── eip1967.ts               # Proxy slot readers
 └── scripts/
@@ -374,6 +399,6 @@ npx hardhat clean && npx hardhat compile
 
 1. **Never commit `.env`** - Contains sensitive keys
 2. **Test on fork first** - Always simulate mainnet deployments
-3. **Multisig for production** - Transfer ownership to multisig after initial setup
+3. **Multisig for production** - Transfer ownership to the AccessManager, which the multisig acts through, after initial setup
 4. **Verify on Etherscan** - Always verify contracts for transparency
 5. **Review upgrade diffs** - Carefully review implementation changes before upgrading

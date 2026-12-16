@@ -8,8 +8,9 @@ set -e
 #   1. start a forked node and copy deployments/<network> to deployments/localhost
 #   2. snapshot state through the live implementations
 #   3. `hardhat deploy` (validates storage layouts, deploys implementations, queues the upgrades and config calls
-#      in the Safe batch, then executes the batch as the impersonated Safe)
-#   4. snapshot again and fail if anything but implementations changed
+#      in the Safe batch, then executes the batch as the impersonated Safe) and `hardhat execute-scheduled` (runs the
+#      calls the AccessManager only scheduled, without waiting for their delay)
+#   4. snapshot again and fail if anything but implementations changed, or if an upgrade did not happen
 #   5. run the Foundry flow tests against the upgraded node
 #
 # Usage: ./scripts/test-upgrade-on-fork.sh [network]
@@ -93,7 +94,7 @@ echo "Upgrade dry run on $NETWORK fork"
 echo "========================================"
 echo "Block:    ${block:-latest}"
 echo "Deployer: $DEPLOYER"
-echo "Safe:     $proxy_admin_owner (ProxyAdmin owner)"
+echo "Owner:    $proxy_admin_owner (ProxyAdmin owner)"
 echo "Output:   $OUT_DIR"
 echo ""
 
@@ -133,6 +134,23 @@ npx hardhat upgrade-snapshot --network localhost --out "$OUT_DIR/before.json"
 echo ""
 echo ">>> Deploying"
 npx hardhat deploy --network localhost
+
+echo ""
+# Including what is already scheduled on the forked network, which the deploy does not queue again
+echo ">>> Executing the calls that were only scheduled"
+npx hardhat execute-scheduled --network localhost --skip-delay
+
+# The deploy records an implementation as soon as its upgrade is queued, so the chain has to agree with it by now.
+# Without this check the rest would pass against the old code
+for artifact in deployments/localhost/*_Proxy.json; do
+    proxy=$(node -p "require('./$artifact').address")
+    expected=$(node -p "require('./$artifact').implementation")
+    live=$(cast implementation "$proxy" --rpc-url $NODE_URL)
+    if [[ "${live:l}" != "${expected:l}" ]]; then
+        echo "Error: $(basename $artifact .json) still runs $live instead of $expected: its upgrade was not executed"
+        exit 1
+    fi
+done
 
 echo ""
 echo ">>> Snapshot after upgrade"
