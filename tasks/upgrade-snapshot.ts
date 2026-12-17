@@ -183,6 +183,8 @@ const snapshotStack = async (
       ...(await readAll(treasury, ['NAME', 'gateway', 'swapper', 'priceTolerance', 'defaultAdmin'])),
       whitelistedTokens: tokens,
       tokenConfig: await perAccount(tokens, (t) => read(treasury, 'tokenConfig', t)),
+      depositCap: await perAccount(tokens, (t) => read(treasury, 'depositCap', t)),
+      netDeposited: await perAccount(tokens, (t) => read(treasury, 'netDeposited', t)),
       roles: Object.fromEntries(
         await Promise.all(
           Object.entries(treasuryRoles).map(async ([name, role]) => [
