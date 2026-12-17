@@ -9,21 +9,20 @@ set -e
 # Usage: ./scripts/run-e2e-tests.sh [release-file] [network]
 #
 # Arguments:
-#   release-file  - Release JSON file under releases/, as <instance>/<file> (default: the newest vusd release).
+#   release-file  - Release JSON file under releases/, as <instance>/<file> (default: vusd/ethereum-latest.json).
 #                   vetbtc releases run the vetBTC suite, every other release the VUSD one
 #   network       - Network to fork: mainnet (default: mainnet)
 #
 # Examples:
 #   ./scripts/run-e2e-tests.sh                                    # Uses defaults
-#   ./scripts/run-e2e-tests.sh vusd/ethereum-1.1.0.json           # Specific release
-#   ./scripts/run-e2e-tests.sh vusd/ethereum-1.1.0.json ethereum  # Explicit network
-#   ./scripts/run-e2e-tests.sh vetbtc/ethereum-2.0.1.json         # vetBTC suite
+#   ./scripts/run-e2e-tests.sh vetbtc/ethereum-latest.json        # Latest vetBTC release
+#   ./scripts/run-e2e-tests.sh vusd/ethereum-1.1.0.json ethereum  # Specific release, explicit network
 #
 # Environment Variables (set in .env):
 #   ETHEREUM_NODE_URL     - RPC URL for ethereum fork (required)
 #   MAINNET_BLOCK_NUMBER - Block number to fork from (optional)
 
-RELEASE_FILE=${1:-$(cd releases && ls vusd/ethereum-[0-9]*.json | sort -V | tail -1)}
+RELEASE_FILE=${1:-"vusd/ethereum-latest.json"}
 TEST_FILE="test/e2e/deployed-contracts.test.ts"
 [[ "$RELEASE_FILE" == vetbtc/* ]] && TEST_FILE="test/e2e/deployed-contracts-vetbtc.test.ts"
 NETWORK=${2:-"ethereum"}

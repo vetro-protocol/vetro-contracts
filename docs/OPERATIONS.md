@@ -656,11 +656,12 @@ contract (`<Contract>_Implementation`).
    owner, or a value that starts or stops reverting. Values that move with prices or time (reserve, total assets,
    share price, pending yield) are listed for review. Reading past blocks needs an archive RPC.
 
-   `create-release` writes `releases/<instance>/<network>-<version>.json` for each deployed instance and refuses
-   to overwrite an existing version: manifests are immutable. Live code whose source is not in the previous
-   release's tag is a minor bump; deploying source already in that tag (a price feed, a replacement periphery
-   contract) or a config change is a patch, as `create-release` documents. It also refuses while an upgrade is
-   still pending in the Safe, so the manifest only records what is live.
+   `create-release` writes `releases/<instance>/<network>-<version>.json` for each deployed instance, copies it to
+   `<network>-latest.json` (which the e2e suites default to), and refuses to overwrite an existing version: manifests
+   are immutable. Live code whose source is not in the previous release's tag is a minor bump; deploying source
+   already in that tag (a price feed, a replacement periphery contract) or a config change is a patch, as
+   `create-release` documents. It also refuses while an upgrade is still pending in the Safe, so the manifest only
+   records what is live.
 
 ---
 

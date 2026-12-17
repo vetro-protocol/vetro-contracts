@@ -170,10 +170,10 @@ export const YieldDistributorConfig = {
 // maxAprBps on staked assets and by absoluteCap in tokens per 7 days, which bounds a keeper-timed deposit
 // inflating staked assets. Both are adjustable by DEFAULT_ADMIN_ROLE via setMaxApr / setAbsoluteCap.
 export const YieldManagerConfig = {
-  // sVUSD: target 10% APR (~138/week on ~72k staked); cap ~3x that, raise as TVL grows
-  vusd: {maxAprBps: 1_500, absoluteCap: parseEther('415')},
-  // svetBTC: target 5% APR (~0.00005/week on ~0.052 staked); cap ~3x that, raise as TVL grows
-  vetBTC: {maxAprBps: 1_000, absoluteCap: parseEther('0.00015')},
+  // sVUSD: target 10% APR (~325/week on ~169k staked); the cap allows ~15%, raise it as TVL grows
+  vusd: {maxAprBps: 1_500, absoluteCap: parseEther('500')},
+  // svetBTC: target 5% APR (~0.00025/week on ~0.26 staked); the cap allows ~10%, raise it as TVL grows
+  vetBTC: {maxAprBps: 1_000, absoluteCap: parseEther('0.0005')},
 }
 
 // =============================================================================
