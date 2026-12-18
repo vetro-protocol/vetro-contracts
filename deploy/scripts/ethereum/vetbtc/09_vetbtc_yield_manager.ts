@@ -1,6 +1,6 @@
 import {DeployFunction} from 'hardhat-deploy/types'
 import {HardhatRuntimeEnvironment} from 'hardhat/types'
-import {deployNonUpgradeable, grantRoleIfNeeded, revokeRoleIfNeeded, ContractAliases} from '../../../helpers'
+import {deployNonUpgradeable, grantRoleIfNeeded, ContractAliases} from '../../../helpers'
 import {YieldManagerConfig} from '../../../config'
 
 const {VetBTC, VetBTCTreasury, VetBTCYieldDistributor, VetBTCYieldManager, YieldManager} = ContractAliases
@@ -9,7 +9,8 @@ const {VetBTC, VetBTCTreasury, VetBTCYieldDistributor, VetBTCYieldManager, Yield
  * Deploy YieldManager for vetBTC: non-upgradeable keeper periphery
  *
  * Replaces a deployment that predates the APR cap (no `maxAprBps` in its ABI) and keeps any other. Queues
- * UMM_ROLE (Treasury) and DISTRIBUTOR_ROLE (YieldDistributor) for it and revokes both from a replaced deployment.
+ * UMM_ROLE (Treasury) and DISTRIBUTOR_ROLE (YieldDistributor) for it. Revoking both from a replaced deployment is a
+ * manual step, for when the new one has them.
  *
  * Requires a YieldDistributor whose `distribute` pulls accrued yield first (else it reverts
  * DripExceedsCap), so deploy with its tags: `--tags YieldDistributor,VetBTCYieldDistributor,
@@ -41,8 +42,9 @@ const func: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
   await grantRoleIfNeeded(hre, VetBTCYieldDistributor, distributorRole, yieldManagerAddress)
 
   if (previousAddress && previousAddress !== yieldManagerAddress) {
-    await revokeRoleIfNeeded(hre, VetBTCTreasury, ummRole, previousAddress)
-    await revokeRoleIfNeeded(hre, VetBTCYieldDistributor, distributorRole, previousAddress)
+    // Not revoked here: that would be instant, while the grants above may be delayed, and yield stops in between
+    console.log(`Once ${yieldManagerAddress} has both roles, revoke them from ${previousAddress}:`)
+    console.log(`  UMM_ROLE on ${VetBTCTreasury}, DISTRIBUTOR_ROLE on ${VetBTCYieldDistributor}`)
   }
 }
 

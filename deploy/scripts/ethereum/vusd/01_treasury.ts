@@ -13,7 +13,7 @@ const {PeggedToken, Treasury} = ContractAliases
  *
  * Initialize args:
  * - peggedToken_: Address of the PeggedToken (VUSD) contract
- * - admin_: GOVERNOR (multisig) or deployer on local networks
+ * - admin_: GOVERNOR (AccessManager) or deployer on local networks
  *
  * The Treasury:
  * - Uses AccessControlDefaultAdminRules with 3-day delay

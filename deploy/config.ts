@@ -18,8 +18,10 @@ type NetworkAddresses = Record<string, string>
 export const NetworkAddresses: {[chainId: number]: NetworkAddresses} = {
   // Ethereum Mainnet
   1: {
-    // Governance Safe
-    GOVERNOR: '0x6649Ddb5c7e52348b73c8bBdD2A1cbA630b7AaEA',
+    // Owner of new contracts: the OpenZeppelin AccessManager
+    GOVERNOR: '0x3bDF9330C604A4Bfc5D8bB7A05CbA440cF47402d',
+    ACCESS_MANAGER: '0x3bDF9330C604A4Bfc5D8bB7A05CbA440cF47402d',
+    // Governance Safe: signs every owner call, through the AccessManager for the contracts it owns
     GNOSIS_SAFE_ADDRESS: '0x6649Ddb5c7e52348b73c8bBdD2A1cbA630b7AaEA',
 
     // Chainlink feeds
@@ -63,6 +65,7 @@ export const NetworkAddresses: {[chainId: number]: NetworkAddresses} = {
   // Hardhat local network - mirrors mainnet for fork testing
   31337: {
     GOVERNOR: '0x0000000000000000000000000000000000000000',
+    ACCESS_MANAGER: '0x0000000000000000000000000000000000000000',
     GNOSIS_SAFE_ADDRESS: '0x0000000000000000000000000000000000000000',
 
     // Chainlink feeds

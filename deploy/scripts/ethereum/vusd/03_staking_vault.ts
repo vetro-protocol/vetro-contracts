@@ -16,7 +16,7 @@ const {PeggedToken, StakingVault} = ContractAliases
  * - asset_: Address of the underlying asset (PeggedToken/VUSD)
  * - name_: "Staked Vetro USD"
  * - symbol_: "sVUSD"
- * - owner_: GOVERNOR (multisig) or deployer on local networks
+ * - owner_: GOVERNOR (AccessManager) or deployer on local networks
  *
  * The StakingVault:
  * - ERC4626 yield-bearing vault

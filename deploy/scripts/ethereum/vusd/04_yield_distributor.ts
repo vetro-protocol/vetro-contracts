@@ -14,7 +14,7 @@ const {PeggedToken, StakingVault, YieldDistributor} = ContractAliases
  * Initialize args:
  * - asset_: Address of the asset token to distribute (PeggedToken/VUSD)
  * - vault_: Address of the StakingVault (sVUSD) that receives yield
- * - admin_: GOVERNOR (multisig) or deployer on local networks
+ * - admin_: GOVERNOR (AccessManager) or deployer on local networks
  *
  * The YieldDistributor:
  * - Gradually drips yield to sVUSD vault over 7 days (default)

@@ -10,7 +10,7 @@ const {VetBTC, VetBTCTreasury} = ContractAliases
  *
  * Initialize args:
  * - peggedToken_: vetBTC token address
- * - admin_:       GOVERNOR (multisig) or deployer on local networks
+ * - admin_:       GOVERNOR (AccessManager) or deployer on local networks
  */
 const func: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
   const {deployments, getNamedAccounts} = hre

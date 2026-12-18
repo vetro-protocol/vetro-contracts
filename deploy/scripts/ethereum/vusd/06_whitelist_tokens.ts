@@ -2,7 +2,6 @@ import {DeployFunction} from 'hardhat-deploy/types'
 import {HardhatRuntimeEnvironment} from 'hardhat/types'
 import {ContractAliases} from '../../../helpers'
 import {saveForMultiSigBatchExecution} from '../../../helpers/gnosis-safe'
-import Address from '../../../helpers/address'
 
 const {Treasury} = ContractAliases
 
@@ -57,12 +56,10 @@ const func: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
     return
   }
 
-  const {deployments, getNamedAccounts} = hre
-  const {read, execute, catchUnknownSigner} = deployments
-  const {deployer} = await getNamedAccounts()
+  const {read, execute, catchUnknownSigner} = hre.deployments
 
-  // Use deployer on local networks, GOVERNOR on production
-  const admin = ['hardhat', 'localhost'].includes(hre.network.name) ? deployer : Address.GOVERNOR || deployer
+  // owner() is the DEFAULT_ADMIN_ROLE holder (AccessControlDefaultAdminRules)
+  const admin: string = await read(Treasury, 'owner')
 
   for (const tokenConfig of WHITELIST_TOKENS) {
     const {name, token, vault, oracle, stalePeriod} = tokenConfig
